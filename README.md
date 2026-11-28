@@ -1,392 +1,105 @@
 # Take&Go
 
-**Take&Go — Plataforma SaaS de Take Away Inteligente**
+Take&Go es una plataforma de pedidos anticipados para buffets de universidades, empresas y otras organizaciones. Ayuda a reducir las filas y a coordinar la preparación y el retiro de pedidos.
 
-Take&Go es una plataforma orientada a buffets internos de universidades, empresas y organizaciones.
+## Alcance del MVP
 
-El objetivo es reducir filas, mejorar la previsibilidad de los retiros y optimizar la carga de trabajo de cocina mediante pedidos programados, control de stock e Inteligencia Artificial.
+- El cliente inicia sesión, se asocia a un buffet, consulta el catálogo y arma un pedido con productos y adicionales. MenIA acepta consultas de texto sobre el catálogo del buffet.
+- El cliente elige una ventana de retiro para el día y dispone de cinco minutos para pagar mientras se reserva el stock. El flujo contempla checkout de prueba con Mercado Pago, rechazo y vencimiento de reservas.
+- El staff prepara el pedido en cocina y registra el retiro por QR o código manual. La API conserva la auditoría de la entrega y aplica los permisos por buffet.
+- El administrador de buffet gestiona catálogo y stock, con registro de ajustes y reposiciones.
 
-## Componentes principales
+El [Master V2.0](docs/reference/v2/TAKEANDGO_MASTER_V2_0.md) y los [TDD](docs/reference/v2/tdds/TDD_INDEX_V1.md) incluyen funciones planificadas como pedidos para fechas futuras, MenIA por voz, CocIA predictiva, notificaciones, gestión de no retiro, puntos y canjes. La [matriz MVP-13](docs/qa/MVP-13-casos-prueba.md) reúne los casos de prueba y la evidencia de integración de MVP-18.
 
-### MenIA
+## Aplicación pública
 
-Asistente conversacional orientado al cliente.
+- [Web de demo en Vercel](https://take-and-go-web.vercel.app/)
+- [API de demo en Render](https://takeandgo.onrender.com/)
 
-Permite, entre otras funciones:
+Estas son las URLs registradas en la [pasada de integración del 28/11/2026](docs/qa/MVP-13-casos-prueba.md#evidencia-de-integración-de-mvp-18--28112026). Los SHA del candidato de defensa requieren confirmación por separado.
 
-- consultar productos disponibles;
-- recibir recomendaciones;
-- armar pedidos;
-- seleccionar ventanas de retiro;
-- consultar puntos y recompensas.
+## Tecnologías y repositorio
 
-### CocIA
+| Ruta | Contenido |
+| --- | --- |
+| [apps/web](apps/web/) | Next.js 16.4.6, React 19.2.8 y TypeScript. |
+| [apps/api](apps/api/) | API modular con Node.js, Express 5 y TypeScript. PostgreSQL y Prisma 7 para persistencia. |
+| [apps/api/prisma](apps/api/prisma/) | Esquema, migraciones versionadas y seed de desarrollo. |
+| [docs](docs/) | Arquitectura, contratos, casos de QA y referencias de producto. |
+| [.github/workflows](.github/workflows/) | GitHub Actions para CI y despliegue web. |
 
-Componente orientado a la operación de cocina.
+El acceso autenticado usa Neon Auth. El checkout de integración usa Mercado Pago con cuentas de prueba. La web pública se despliega en Vercel y la API de demo corre en Render.
 
-Su objetivo es:
+## Ejecutar en local
 
-- estimar tiempos de preparación;
-- considerar la carga actual de cocina;
-- organizar la preparación de pedidos;
-- recalcular ventanas cuando existen demoras.
+### Requisitos e instalación
 
-## Arquitectura
-
-Take&Go se desarrolla como una solución SaaS Cloud-Native.
-
-La arquitectura definitiva y las decisiones tecnológicas se documentan mediante ADRs dentro de:
-
-```text
-docs/architecture/
-```
-
-La integración base del sistema es:
-
-```text
-Usuario
-   │
-   ▼
-Frontend
-   │
-   ▼
-Backend / API
-   │
-   ▼
-PostgreSQL
-```
-
-La arquitectura también contempla servicios de autenticación, Inteligencia Artificial, observabilidad y CI/CD.
-
-## Estructura del repositorio
-
-```text
-TakeAndGo/
-│
-├── apps/
-│   ├── web/                 # Frontend
-│   └── api/                 # Backend / API
-│
-├── docs/
-│   ├── architecture/        # ADRs, contratos y diagramas
-│   └── tdds/                # Especificaciones técnicas
-│
-├── .github/
-│   └── workflows/           # GitHub Actions / CI-CD
-│
-├── AI-DECISIONS.md          # Registro de decisiones asistidas por IA
-├── CONTRIBUTING.md          # Flujo Git y reglas de contribución
-├── .gitignore
-└── README.md
-```
-
-## Clonar el repositorio
-
-El repositorio utiliza acceso mediante SSH.
+Usá Git, **Node.js 24.22.0**, **npm 11.19.1** y **PostgreSQL 16** como referencia de CI. Docker es opcional para ejecutar PostgreSQL. Las versiones de Node y npm están fijadas en [`.node-version`](.node-version) y los manifiestos de [API](apps/api/package.json) y [web](apps/web/package.json).
 
 ```bash
-git clone git@github.com:Marilu-su/TakeAndGo.git
+git clone https://github.com/Marilu-su/TakeAndGo.git
 cd TakeAndGo
+(cd apps/api && npm ci)
+(cd apps/web && npm ci)
 ```
 
-## Entorno de desarrollo local
+En PowerShell, entrá a cada aplicación por separado y usá `npm.cmd` si la política de ejecución bloquea `npm.ps1`. Creá `apps/api/.env` y `apps/web/.env.local` copiando los respectivos archivos `.env.example`.
 
-### Requisitos
+### Variables de entorno
 
-Para ejecutar Take&Go localmente es necesario contar con:
+| Archivo | Valores y propósito |
+| --- | --- |
+| [API, plantilla](apps/api/.env.example) | `PORT=3001`, `CORS_ORIGIN=http://localhost:3000` y `FRONTEND_URL=http://localhost:3000`. Configurá `DATABASE_URL` para la instancia local. Usá `PAYMENT_PROVIDER=fake` para simular pagos y dejá `PUBLIC_API_URL` vacío en local. |
+| [Web, plantilla](apps/web/.env.example) | `NEXT_PUBLIC_API_URL=http://localhost:3001`. |
+| Autenticación | Para recorrer pantallas autenticadas, configurá `NEON_AUTH_URL` en la API y `NEON_AUTH_BASE_URL` en la web con el mismo entorno de Auth autorizado. Generá un secreto local de al menos 32 caracteres para `NEON_AUTH_COOKIE_SECRET`. El seed prepara datos de negocio. Las cuentas y los ámbitos se preparan por separado. |
+| MenIA | Con `MENIA_API_KEY` vacío, la API usa el respondedor determinístico local. La integración con Gemini se configura en la API. |
 
-- Git;
-- Node.js;
-- npm.
+Mantené los archivos de entorno locales fuera de Git. Para configuraciones de integración y sandbox, consultá [T08](docs/architecture/T08-INFRAESTRUCTURA-CI-CD.md) y el [contrato de checkout](docs/contracts/MVP-05-contrato-checkout.md).
 
-### Instalar dependencias del backend
+### PostgreSQL y Prisma
 
-Desde la raíz del repositorio:
+Creá una instancia local aislada. El perfil habitual de persistencia usa `127.0.0.1:5434/takeandgo`, con un rol y contraseña locales. El repositorio no incluye un Docker Compose versionado. Si elegís Docker, definí `POSTGRES_PASSWORD` con una contraseña exclusiva de desarrollo en la sesión antes de ejecutar este comando. Usá una instancia identificada si el puerto ya está ocupado.
 
 ```bash
-cd apps/api
-npm install
+docker run -d --name takeandgo-local -p 127.0.0.1:5434:5432 -e POSTGRES_DB=takeandgo -e POSTGRES_USER=takeandgo_local -e POSTGRES_PASSWORD postgres:16
+docker exec takeandgo-local pg_isready -U takeandgo_local -d takeandgo
 ```
 
-En PowerShell, si la política de ejecución de Windows impide ejecutar `npm`, se puede utilizar:
-
-```powershell
-npm.cmd install
-```
-
-### Configurar el frontend
-
-El frontend utiliza la variable de entorno `NEXT_PUBLIC_API_URL` para conocer la URL del backend.
-
-Desde `apps/web`, crear el archivo local a partir del ejemplo:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-El entorno local utiliza:
-
-```text
-NEXT_PUBLIC_API_URL=http://localhost:3001
-```
-
-El archivo `.env.local` es configuración local y no debe versionarse.
-
-### Instalar dependencias del frontend
-
-Desde la raíz del repositorio:
-
-```bash
-cd apps/web
-npm install
-```
-
-En PowerShell también puede utilizarse:
-
-```powershell
-npm.cmd install
-```
-
-### Levantar el backend
+Usá en `DATABASE_URL` una URL como `postgresql://takeandgo_local:CONTRASEÑA_LOCAL@127.0.0.1:5434/takeandgo`, reemplazando el marcador y codificando los caracteres reservados de la contraseña si corresponde. Confirmá la identidad y el destino local antes de aplicar migraciones o cargar datos.
 
 Desde `apps/api`:
 
 ```bash
-npm start
+npm run db:generate -- --config prisma7.config.ts
+npm run db:deploy -- --config prisma7.config.ts
 ```
 
-En PowerShell:
+`npm ci` ejecuta la generación de Prisma Client mediante `postinstall`. El primer comando permite regenerarlo explícitamente. `db:deploy` aplica las [migraciones versionadas](apps/api/prisma/migrations/) con la [configuración Prisma del repositorio](apps/api/prisma7.config.ts). Si necesitás datos iniciales para probar la aplicación, ejecutá `npm run db:seed -- --config prisma7.config.ts` únicamente sobre tu base local de desarrollo.
 
-```powershell
-npm.cmd start
-```
+### Arranque
 
-Por defecto, el backend queda disponible en:
+1. Desde `apps/api`, ejecutá `npm run dev`. La API responde en [localhost:3001](http://localhost:3001/health). En `GET /health`, verificá `database: "ok"`: HTTP `200` por sí solo indica que responde la API.
+2. Desde `apps/web`, ejecutá `npm run dev` y abrí [localhost:3000](http://localhost:3000).
+3. Para ejecutar la versión compilada, corré `npm run build` y luego `npm start` en cada aplicación.
 
-```text
-http://localhost:3001
-```
+## Validación y colaboración
 
-### Verificar el backend
+| Aplicación | Pruebas | Tipos | Build |
+| --- | --- | --- | --- |
+| API (`apps/api`) | `npm test` | `npm run typecheck` | `npm run build` |
+| Web (`apps/web`) | `npm test` | `npm run typecheck` | `npm run build` |
 
-Con el backend ejecutándose:
+En un checkout nuevo de la web, generá los tipos de Next con `npm exec -- next typegen` antes del typecheck. El análisis estático se ejecuta con `npm run lint`.
 
-```text
-http://localhost:3001/health
-```
+**Está prohibido ejecutar pruebas de persistencia contra Neon o cualquier base compartida.** Para pruebas de API sin persistencia, ejecutá `npm test` sin `DATABASE_URL` en el entorno del proceso. Para integrar con persistencia, proporcioná explícitamente la conexión del PostgreSQL local aislado y verificá listener, base, rol e identidad de la instancia antes de ejecutar las pruebas. El guard valida el perfil de conexión. Consultá el [procedimiento de integración aislada](docs/contracts/MVP-09-integracion-E2.md) para el perfil específico de E.2.
 
-La API debe responder con estado `200` e indicar:
+GitHub Actions selecciona las comprobaciones de API y web según los cambios del PR. El despliegue web documentado se dispara ante pushes relevantes a `develop` o manualmente. Para trabajar en el repositorio, seguí el flujo de ramas, revisión cruzada y pull requests de [CONTRIBUTING.md](CONTRIBUTING.md). [CI/CD y entornos](docs/architecture/T08-INFRAESTRUCTURA-CI-CD.md)
 
-```json
-{
-  "status": "ok"
-}
-```
+## Documentación técnica
 
-Desde PowerShell también puede verificarse mediante:
+- [Guía de API](apps/api/README.md) y [guía web](apps/web/README.md). Para versiones, comandos de arranque y despliegue vigentes, usá este README y T08.
+- [Decisión de arquitectura](docs/architecture/ADR-0001-cloud-stack.md), [diagrama cloud](docs/diagrams/cloud-architecture.md) y [ADR de autenticación](docs/architecture/ADR-0002-autenticacion.md).
+- Contratos de [ventanas de retiro](docs/contracts/MVP-09-ventanas-retiro.md), [checkout web](docs/contracts/MVP-10-checkout-web.md), [cocina](docs/contracts/MVP-11-cocina-operativa.md) y [retiro QR y manual](docs/contracts/MVP-12-retiro-qr-manual.md).
+- [Registro de decisiones asistidas por IA](AI-DECISIONS.md).
 
-```powershell
-Invoke-RestMethod http://localhost:3001/health
-```
-
-### Levantar el frontend
-
-En una segunda terminal, desde `apps/web`:
-
-```bash
-npm run dev
-```
-
-En PowerShell:
-
-```powershell
-npm.cmd run dev
-```
-
-Por defecto, el frontend queda disponible en:
-
-```text
-http://localhost:3000
-```
-
-### Verificar la integración local
-
-Con frontend y backend ejecutándose simultáneamente, acceder a:
-
-```text
-http://localhost:3000
-```
-
-La pantalla inicial debe indicar que el backend se encuentra disponible.
-
-El flujo local esperado es:
-
-```text
-Frontend :3000
-      │
-      │ NEXT_PUBLIC_API_URL
-      ▼
-Backend :3001
-      │
-      ▼
-GET /health
-```
-
-## Flujo de trabajo Git
-
-El proyecto utiliza:
-
-```text
-main
-  ↑
-develop
-  ↑
-feature/* | docs/* | fix/*
-```
-
-### `main`
-
-Contiene versiones estables del proyecto.
-
-### `develop`
-
-Es la rama de integración del equipo.
-
-### Ramas de trabajo
-
-Cada tarea se desarrolla en una rama independiente creada desde `develop`.
-
-Ejemplo:
-
-```bash
-git switch develop
-git pull origin develop
-git switch -c feature/C2-01-project-setup
-```
-
-También se utilizan:
-
-```text
-feature/...   nuevas funcionalidades
-docs/...      documentación
-fix/...       correcciones
-```
-
-Los detalles completos del flujo se encuentran en:
-
-```text
-CONTRIBUTING.md
-```
-
-## Pull Requests
-
-Los cambios no se incorporan directamente a `main` ni a `develop`.
-
-El flujo esperado es:
-
-```text
-Rama de trabajo
-      │
-      ▼
-Pull Request
-      │
-      ▼
-Revisión de otro integrante
-      │
-      ▼
-develop
-```
-
-Cada Pull Request requiere al menos una aprobación de otro integrante del equipo.
-
-El autor de la PR no puede aprobar su propio cambio como revisión válida.
-
-## Commits
-
-Se utilizan **Conventional Commits**.
-
-Ejemplos:
-
-```text
-feat: agregar endpoint de health check
-fix: corregir conexión con base de datos
-docs: actualizar documentación de arquitectura
-chore: configurar estructura del repositorio
-test: agregar pruebas del health check
-```
-
-Las descripciones de los commits se escriben en español.
-
-## Variables de entorno
-
-No deben almacenarse secretos o credenciales dentro del repositorio.
-
-No versionar:
-
-```text
-.env
-.env.local
-passwords
-API keys
-tokens
-claves privadas
-connection strings reales
-```
-
-Los archivos `.env.example` pueden utilizarse para documentar las variables requeridas usando valores ficticios.
-
-## Contrato de integración
-
-Los contratos base de integración son:
-
-```text
-Frontend → NEXT_PUBLIC_API_URL → Backend
-
-Backend:
-GET /health
-
-Backend → DATABASE_URL → PostgreSQL
-```
-
-La definición inicial se encuentra en:
-
-```text
-docs/architecture/CHK1-INTEGRATION-CONTRACT.md
-```
-
-## Inteligencia Artificial
-
-Take&Go utiliza IA tanto como parte del producto como durante el proceso de desarrollo.
-
-Las decisiones relevantes donde una herramienta de IA influya sobre código, arquitectura, testing o documentación técnica deben registrarse en:
-
-```text
-AI-DECISIONS.md
-```
-
-Toda propuesta generada mediante IA debe ser revisada y validada por un integrante del equipo.
-
-## Checkpoint 1
-
-El objetivo del primer checkpoint fue dejar establecida la base técnica del proyecto:
-
-- arquitectura Cloud;
-- repositorio con actividad individual;
-- estrategia Git;
-- frontend inicial;
-- backend inicial;
-- PostgreSQL;
-- health check;
-- infraestructura inicial;
-- diagrama de arquitectura;
-- ADR;
-- GitHub Project;
-- CI/CD inicial.
-
-## Estado del proyecto
-
-Proyecto en desarrollo.
-
-**Materia:** Desarrollo de Software Cloud  
-**Universidad:** UTN Facultad Regional La Plata  
-**Ciclo lectivo:** 2026
+Proyecto de Desarrollo de Software Cloud, UTN Facultad Regional La Plata, ciclo 2026.
