@@ -345,12 +345,6 @@ Se verificó además que la solución mantiene separados dominio, aplicación e 
 
 - Se descartó implementar contraseña o autenticación dentro de Customer por pertenecer a TDD-0001.
 - Se descartó incorporar la relación Customer-Buffet dentro de C2-03 por pertenecer a C2-04.
-- Se decidió no crear un endpoint HTTP parcial de registro para evitar definir prematuramente un contrato que dependa de funcionalidades todavía no implementadas.---
-
- #### Correcciones o cambios hechos por el equipo
-
-- Se descartó implementar contraseña o autenticación dentro de Customer por pertenecer a TDD-0001.
-- Se descartó incorporar la relación Customer-Buffet dentro de C2-03 por pertenecer a C2-04.
 - Se decidió no crear un endpoint HTTP parcial de registro para evitar definir prematuramente un contrato que dependa de funcionalidades todavía no implementadas.
 
 ---
@@ -1070,3 +1064,119 @@ Revisión manual pendiente. En la verificación local, node --test .github/ci/pr
 #### Correcciones o cambios hechos por el equipo
 
 El equipo definió las excepciones para cambios aislados del workflow de API y para Markdown dentro de apps/api.
+
+---
+
+### 2026-11-28 — Aislamiento de PostgreSQL durante pruebas
+
+- **TDD / Issue:** P0-02, T08 / #99.
+- **Autor humano:** Macarena Romero Olmo.
+- **Herramienta/modelo:** Codex, sin variante de modelo consignada.
+- **Prompt / instrucción utilizada:** Proteger y validar la ejecución por npm y directa con el perfil local de pruebas.
+
+#### Problema
+
+Algunos tests de persistencia se activaban con solo tener `DATABASE_URL`. Una sesión que heredara la conexión de demo podía escribir fixtures en la base compartida.
+
+#### Contexto dado a la IA
+
+Los tests de cocina y retiro ya restringían el destino y algunos comprobaban un marcador de la instancia. CI usa PostgreSQL efímero y las pruebas puras deben poder ejecutarse sin conexión configurada.
+
+#### Propuesta de la IA
+
+Centralizar el guard antes de Prisma, precargarlo desde npm e importarlo en los 25 archivos de persistencia para cubrir la ejecución directa. Conservar los perfiles autorizados, eliminar la carga automática de dotenv en esos tests y rechazar destinos inválidos sin exponer sus valores. [Commit `3998f86`](https://github.com/Marilu-su/TakeAndGo/commit/3998f862774e4163682521f4172627023d3d6174)
+
+#### Validación humana
+
+Macarena revisó y aprobó avanzar con la validación focalizada. Codex verificó el listener, base, rol y marcador de la instancia aislada, aplicó su única migración pendiente y ejecutó 11 pruebas focalizadas sin fallos ni omisiones. El typecheck oficial pasó. La comparación de tipos de tests conservó los mismos 51 diagnósticos. La CI de API y web de #144 pasó antes de la integración. [CI #144](https://github.com/Marilu-su/TakeAndGo/actions/runs/46181581414)
+
+#### Correcciones o cambios hechos por el equipo
+
+La validación quedó limitada a PostgreSQL local identificado. El guard verifica el perfil de conexión y se conserva la comprobación operativa de identidad de la instancia. [PR #144](https://github.com/Marilu-su/TakeAndGo/pull/144) · [Guía de persistencia](apps/api/README.md#entornos-y-pruebas-de-persistencia)
+
+---
+
+### 2026-11-28 — Evidencia de checkout, cocina y retiro
+
+- **TDD / Issue:** TDD-0007, TDD-0009, TDD-0010 / #106, #109, #114 y #115.
+- **Autor humano:** Macarena Romero Olmo.
+- **Herramienta/modelo:** ChatGPT para revisión de la evidencia de la sesión y Codex para contrastar y consolidar documentación. Sin variantes consignadas.
+- **Prompt / instrucción utilizada:** Alinear CP-05 y CP-07 con el contrato vigente y consolidar la pasada del 28/11 sin repetirla.
+
+#### Problema
+
+La matriz aún describía un comportamiento anterior del retiro. La pasada pública de integración requería registrar qué se observó y qué quedaba por comprobar sobre el candidato.
+
+#### Contexto dado a la IA
+
+Contrato de checkout, cocina y retiro, casos de MVP-13, estado persistido observado por el equipo y evidencia histórica del webhook aportada por Lautaro. [MVP-12](docs/contracts/MVP-12-retiro-qr-manual.md) · [Webhook de MVP-17](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444)
+
+#### Propuesta de la IA
+
+Conservar una sola matriz de referencia y añadir la evidencia de MVP-18 en ella. Distinguir HTTP `200` con `alreadyPickedUp: true` y advertencia de no volver a entregar en el QR repetido, de la búsqueda manual posterior, cuyo contrato devuelve `404`. La confirmación directa con credencial exacta conserva estado, stock y auditoría.
+
+#### Validación humana
+
+Macarena y el equipo realizaron la pasada pública, verificaron compra aprobada hasta retiro, rechazo y vencimiento sin pago, y contrastaron estados y stock en Neon. Las observaciones de interfaz se revisaron en la sesión de ChatGPT. Codex contrastó contratos, código y pruebas y revisó la trazabilidad de los resultados. Los códigos HTTP públicos de las repeticiones quedaron sin captura directa. [Matriz y evidencia](docs/qa/MVP-13-casos-prueba.md#evidencia-de-integración-de-mvp-18--28112026)
+
+#### Correcciones o cambios hechos por el equipo
+
+Los PR #145 y #147 quedaron integrados. CP-04 conserva su evidencia histórica. CP-06 público sigue bloqueado por falta de staff autorizado de otro buffet y el consenso sobre CA-03 sigue pendiente. La pasada de MVP-20 requiere confirmar ambos SHA del candidato y conserva sus resultados como no ejecutados. [PR #145](https://github.com/Marilu-su/TakeAndGo/pull/145) · [PR #147](https://github.com/Marilu-su/TakeAndGo/pull/147)
+
+---
+
+### 2026-11-28 — Regresiones web del carrito y navegación de Cocina
+
+- **TDD / Issue:** INC-01 e INC-03 en la pasada de MVP-18 / #115.
+- **Autor humano:** Macarena Romero Olmo.
+- **Herramienta/modelo:** Codex, sin variante de modelo consignada.
+- **Prompt / instrucción utilizada:** Comparar resumen y payload con componentes reales del carrito, y retirar el enlace redundante de Cocina con cobertura DOM.
+
+#### Problema
+
+Un pedido observado mostró un adicional en el resumen y persistió sin él. Por separado, el empleado veía dos enlaces «Cocina».
+
+#### Contexto dado a la IA
+
+Evidencia de MVP-18, componentes reales de catálogo y carrito, `SessionShell`, JSDOM y React Testing Library existentes.
+
+#### Propuesta de la IA
+
+Interceptar HTTP para comprobar cuatro recorridos del carrito, incluida la combinación de variantes con y sin adicional. En navegación, eliminar el segundo enlace condicionado por `staff` y comprobar por DOM que el empleado vea uno y el administrador conserve «Cocina y retiros».
+
+#### Validación humana
+
+Macarena revisó la investigación y decidió detenerla sin cambios productivos para INC-01. También identificó en GitHub la condición redundante de Cocina. Codex verificó que los cuatro flujos del carrito conservaran adicionales y que la regresión del empleado fallara antes y pasara después del cambio. Las suites completas registraron 77 pruebas para carrito y 75 para Cocina, sin fallos u omisiones en las respectivas ramas. [PR #148](https://github.com/Marilu-su/TakeAndGo/pull/148) · [PR #149](https://github.com/Marilu-su/TakeAndGo/pull/149)
+
+#### Correcciones o cambios hechos por el equipo
+
+INC-01 quedó sin reproducir. Se retiró de la suite activa el caso artificial que agrupaba dos envíos antes de renderizar: ambas actualizaciones partían del mismo `lines` capturado y la segunda reemplazaba la primera línea. El resultado esperado para una corrección independiente es conservar ambas líneas. El cambio de Cocina eliminó solo el enlace redundante y conservó el acceso administrativo.
+
+---
+
+### 2026-11-28 — Contrato de health y documentación técnica de cierre
+
+- **TDD / Issue:** P1-02, #99 y bloque documental #6, #18, #21, #27, #28, #29 y #30.
+- **Autor humano:** Macarena Romero Olmo.
+- **Herramienta/modelo:** Codex, sin variante de modelo consignada.
+- **Prompt / instrucción utilizada:** Revisar compatibilidad del health de Render y documentar el sistema implementado, sus comandos y evidencias.
+
+#### Problema
+
+Cambiar el código HTTP de health afectaba el contrato de consumidores y el check de Render. La documentación principal también mezclaba requisitos obsoletos, alcance objetivo y configuración de demo.
+
+#### Contexto dado a la IA
+
+Comportamiento de `checkDatabaseConnection()`, portada web, pruebas del endpoint, ADR, workflows, manifiestos y evidencia de integración del 28/11.
+
+#### Propuesta de la IA
+
+Escalar el cambio de semántica de health al responsable de infraestructura y mantener el contrato vigente. Actualizar el README principal, la guía PostgreSQL y Prisma y la arquitectura implementada. Separar en T08 y en el diagrama cloud la evidencia histórica, la demo observada y la promoción objetivo.
+
+#### Validación humana
+
+Macarena indicó conservar el contrato y dejar P1-02 pendiente de acuerdo con Ivo. Codex verificó que la API responde HTTP `200` aun si `database` informa error. Contrastó los comandos con scripts y lockfiles, el modelo con Prisma, y documentó las limitaciones de la evidencia de despliegue. En la auditoría de CI, las 28 pruebas del selector y gate pasaron. [Contrato de health](apps/api/README.md#health-check) · [Infraestructura y CI](docs/architecture/T08-INFRAESTRUCTURA-CI-CD.md)
+
+#### Correcciones o cambios hechos por el equipo
+
+El cambio de health quedó sin implementar. La documentación conserva los SHA servidos y la verificación efectiva del monitoreo y las protecciones como pendientes. La validación Mermaid fue estructural. [README `6638709`](https://github.com/Marilu-su/TakeAndGo/commit/66387097cae29340d900c56e0bc3a12d4d5cd39b) · [Prisma `f56aede`](https://github.com/Marilu-su/TakeAndGo/commit/f56aedec25c672c1d422aea2cccfba810e6b6029) · [Arquitectura `4a00d2e`](https://github.com/Marilu-su/TakeAndGo/commit/4a00d2ee2820b0935ab1e325c1c4787ca709a0eb) · [Cloud `50ef7c1`](https://github.com/Marilu-su/TakeAndGo/commit/50ef7c17a20d575fc1dfde7c1db36fd2d80dbf5b)
