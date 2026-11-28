@@ -39,6 +39,6 @@ export function SessionShell({ children, admin = false, staff = false }: { child
   }
   return <><header className="site-header"><Link className="brand" href={staff ? '/cocina' : admin ? '/admin' : '/buffets'}>Take&amp;Go</Link><nav>
     <Link href={staff ? '/cocina' : admin ? '/admin' : '/buffets'}>{staff ? 'Cocina' : admin ? 'Administración' : 'Mis buffets'}</Link>
-    {!admin && !staff && <><Link href="/pedidos">Mis pedidos</Link><Link href="/perfil">Perfil y preferencias</Link><Link href="/organizacion/nueva">Crear organización</Link></>}{staff && <Link href="/cocina">Cocina</Link>}{admin && actor?.role === 'STORE_ADMIN' && <Link href="/cocina">Cocina y retiros</Link>}<button className="secondary" onClick={logout}>Cerrar sesión</button>
+    {!admin && !staff && <><Link href="/pedidos">Mis pedidos</Link><Link href="/perfil">Perfil y preferencias</Link><Link href="/organizacion/nueva">Crear organización</Link></>}{admin && actor?.role === 'STORE_ADMIN' && <Link href="/cocina">Cocina y retiros</Link>}<button className="secondary" onClick={logout}>Cerrar sesión</button>
   </nav></header>{error ? <main className="page"><p role="alert" className="error">{error}</p><button onClick={() => { setError(''); setRevision(v => v + 1); }}>Reintentar</button></main> : actor ? <ActorContext.Provider value={actor}>{children}</ActorContext.Provider> : <main className="page" role="status">Verificando sesión…</main>}</>;
 }

@@ -93,17 +93,19 @@ La verificación de estos límites en el despliegue público queda pendiente de 
 
 ## CP-05 — QR reutilizado
 
-**Objetivo y trazabilidad.** Demostrar una sola entrega física y un solo consumo. #109, #57, RN-113 a RN-116 y CA-03 de TDD-0010.
+**Objetivo y trazabilidad.** Demostrar una sola entrega física y un solo consumo. #109, #57 y RN-113 a RN-116. [CA-03 de TDD-0010](../reference/v2/tdds/TDD-0010_RETIRO_QR_Y_FALLBACK_MANUAL.md#ca-03--token-reutilizado) · [Contrato MVP-12](../contracts/MVP-12-retiro-qr-manual.md#contrato-http)
 
 **Roles, datos y dependencias.** Titular y staff de SIS001. Pedido nuevo llevado a `READY_FOR_PICKUP` por el flujo normal en el ensayo público. Para el ensayo aislado se puede preparar un fixture listo. Usar su QR vigente y capturar saldos antes de confirmar.
 
 | Paso | Acción | Resultado esperado |
 | --- | --- | --- |
-| 1 | Generar QR como titular y confirmar una vez como staff. | `COMPLETED`, con `pickedUpAt`, actor y método QR registrados. El token queda consumido. El reservado baja y se agrega `ORDER_FULFILLED` por cada línea aplicable. El disponible no vuelve a bajar. |
-| 2 | Presentar la misma credencial para el mismo pedido y buffet. Registrar versión y respuesta. | En `develop`, la repetición exacta puede devolver `200` con el `COMPLETED` y fecha originales. La UI de staff puede mostrar «Retiro confirmado» en ambas respuestas. La propuesta provisional del checkpoint local devuelve `alreadyPickedUp: false` en la primera y `true` en la repetida, ambas `200`. Este resultado sigue pendiente de acuerdo como criterio de aceptación de #109. |
-| 3 | Comparar inventario, uso del token y auditoría con la primera entrega. | El segundo intento no autoriza otra entrega física. Fecha y actor originales, stock y movimientos permanecen iguales. Registrar el mensaje observado y cualquier diferencia entre el criterio operativo y el HTTP. |
+| 1 | Generar QR como titular y confirmar una vez como staff. | HTTP `200` con `alreadyPickedUp: false` y estado `COMPLETED`. La interfaz muestra «Retiro confirmado.». Se registran fecha, actor y método QR, y se consume el token. Baja el stock reservado y se agrega `ORDER_FULFILLED` por cada línea aplicable. El disponible permanece igual. |
+| 2 | Presentar la misma credencial para el mismo pedido y buffet. Registrar versión y respuesta. | HTTP `200` con `alreadyPickedUp: true`, estado `COMPLETED` y `pickedUpAt` original. La interfaz muestra «Pedido ya retirado. No entregar nuevamente.». |
+| 3 | Comparar inventario, uso del token y auditoría con la primera entrega. | Se conservan el uso original del token, la fecha, el actor y el método de retiro. Los saldos y el conteo de movimientos permanecen iguales tras el reintento. |
 
-**Evidencia y cierre.** Guardar estados, método, hora, actor y conteo de movimientos antes, después y al repetir, con el QR oculto. Conservar el pedido completado y descartar la credencial del material de prueba. **Estado: integración local aprobada en el checkpoint. Navegador, escáner y público pendientes. El rechazo HTTP estricto queda pendiente de acuerdo.**
+**Criterio pendiente.** CA-03 pide rechazar el QR reutilizado y la sección de idempotencia del TDD indica devolver el estado existente en un reintento. La implementación devuelve HTTP `200` y la interfaz advierte al staff que no debe volver a entregar el pedido. El equipo aún debe acordar si ese rechazo operativo satisface #109 o si exige un error HTTP. [Pendientes de MVP-12](../contracts/MVP-12-retiro-qr-manual.md#cumplimiento-y-pendientes-de-109)
+
+**Evidencia y cierre.** Guardar respuesta HTTP, mensaje de interfaz, auditoría, saldos y movimientos antes, después y al repetir, con el QR oculto. Conservar el pedido completado. **Estado: integración local aprobada en el checkpoint. Navegador, escáner y público pendientes.**
 
 ## CP-06 — Permisos entre buffets
 
@@ -122,17 +124,95 @@ La verificación de estos límites en el despliegue público queda pendiente de 
 
 ## CP-07 — Retiro por código manual
 
-**Objetivo y trazabilidad.** Verificar el mecanismo manual en un pedido distinto del QR. #109 y RN-117 a RN-118.
+**Objetivo y trazabilidad.** Verificar el mecanismo manual en un pedido distinto del QR. #109 y RN-117 a RN-118. [CA-04 de TDD-0010](../reference/v2/tdds/TDD-0010_RETIRO_QR_Y_FALLBACK_MANUAL.md#ca-04--retiro-manual) · [Contrato MVP-12](../contracts/MVP-12-retiro-qr-manual.md#contrato-http)
 
 **Roles, datos y dependencias.** Cliente titular, staff autorizado de SIS001 y pedido nuevo `READY_FOR_PICKUP`. Generarlo por el flujo normal en público y por fixture únicamente en integración aislada.
 
 | Paso | Acción | Resultado esperado |
 | --- | --- | --- |
-| 1 | Generar código manual desde el detalle listo. | Se muestran 12 caracteres. El persistido es el hash. La evidencia de almacenamiento corresponde a la integración aislada. |
-| 2 | Ingresarlo en cocina y confirmar. | La búsqueda autorizada devuelve el pedido listo y la confirmación devuelve `200`. El pedido queda `COMPLETED` con fecha, actor y método `MANUAL`. El reservado baja una vez, el disponible se conserva y se registran los movimientos `ORDER_FULFILLED`. |
-| 3 | Buscar nuevamente el código. Si se prueba la confirmación directa autorizada, repetirla por separado. | La búsqueda del pedido completado devuelve `404`. La confirmación directa repetida puede devolver `200` idempotente, con `alreadyPickedUp: true` en el checkpoint. Se conservan auditoría y stock. |
+| 1 | Generar el código manual como titular desde el detalle del pedido listo. | La emisión devuelve HTTP `201` y la interfaz muestra un código de 12 caracteres Base64URL. Se persiste su hash SHA-256. La comprobación de almacenamiento corresponde a la integración aislada. |
+| 2 | Ingresar el código en el formulario de retiro de cocina y confirmar la entrega como staff del buffet. | La búsqueda devuelve HTTP `200` con el pedido en `READY_FOR_PICKUP`. La confirmación devuelve HTTP `200` con `alreadyPickedUp: false` y la interfaz muestra «Retiro confirmado.». El pedido queda `COMPLETED` con fecha, actor y método `MANUAL`. El reservado baja una vez, el disponible se conserva y se registran los movimientos `ORDER_FULFILLED`. |
+| 3 | Volver a ingresar el mismo código en el formulario. Si se valida el reintento directo, enviar por separado la confirmación autorizada para el mismo pedido y buffet. | La búsqueda solo incluye pedidos listos y devuelve HTTP `404` para el pedido completado. El formulario se detiene en la búsqueda. La confirmación directa con el código exacto devuelve HTTP `200` con `alreadyPickedUp: true`, estado `COMPLETED` y fecha original. La auditoría, los saldos y los movimientos permanecen iguales. |
 
 **Evidencia y cierre.** Guardar resultado de búsqueda y confirmación, auditoría y movimientos por referencia con el código oculto. Conservar el pedido completado. **Estado: integración local aprobada en el checkpoint. Navegador y entorno público pendientes.**
+
+## Evidencia de integración de MVP-18 — 28/11/2026
+
+El equipo realizó esta pasada en la aplicación pública con Mercado Pago sandbox y contrastó estados, auditoría y movimientos con lecturas en Neon. Las horas corresponden a Argentina (`America/Argentina/Buenos_Aires`, UTC−03:00). Las notas de esta sección son el registro consolidado. Las capturas se observaron durante la sesión, sin archivos adjuntos verificados en el repositorio. Las notas de evidencia local de cada caso describen la validación previa de MVP-13. [MVP-18 #115](https://github.com/Marilu-su/TakeAndGo/issues/115)
+
+| Componente | Configuración observada o informada para la pasada |
+| --- | --- |
+| Web | [Vercel](https://take-and-go-web.vercel.app/). SHA efectivo pendiente de confirmar. |
+| API | [Render](https://takeandgo.onrender.com). Servicio TakeAndGo, plan Free, rama `develop`, auto-deploy por commit, directorio `apps/api` y health check `/health`. Durante la auditoría se observó `86825675360a79f133301175634c2ef0484ab48e`. Faltó comprobar el SHA antes de cada escenario. |
+| Persistencia | Neon `takeandgo-dev`, rama `production`, PostgreSQL 18, base `neondb`, 21 migraciones finalizadas. |
+| Buffet | SIS001 activo. Apertura 08:00, cierre digital 21:30 y cierre operativo 22:00, hora argentina. |
+| Pago | Mercado Pago sandbox. |
+
+### Matriz de resultados de MVP-18
+
+| Caso | Evidencia de la pasada | Resultado y alcance |
+| --- | --- | --- |
+| CP-00 | [Preparación del inventario](#cp-00--preparación-del-inventario) | Aprobada como preparación adicional, fuera de los siete casos oficiales. |
+| CP-01 | [Pedido #20](#cp-01--compra-exitosa-y-retiro-qr) | Recorrido principal público aprobado. Cobertura parcial del criterio específico de producto con adicional en la compra por QR. |
+| CP-02 | [Pedido #21](#cp-02--pago-rechazado-y-liberación) | Aprobado funcionalmente. Rechazo, cancelación y liberación única. |
+| CP-03 | [Pedido #22](#cp-03--vencimiento-sin-pago) | Aprobado funcionalmente sin pago iniciado. Variante con pago pendiente y HTTP sin evidencia directa. |
+| CP-04 | [Evidencia histórica de Lautaro](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444) | Histórica favorable, contrastada con persistencia. Sin nueva ejecución sobre el candidato de MVP-20. |
+| CP-05 | [Reutilización del QR de #20](#cp-05--reutilización-del-qr) | Aprobado funcionalmente en público. HTTP y cuerpo de la repetición respaldados por contrato y prueba local. CA-03 pendiente de consenso. |
+| CP-06 | [Aislamiento entre buffets](#cp-06--aislamiento-entre-buffets) | Aprobado localmente. Bloqueado en público por falta de staff autorizado de otro buffet. |
+| CP-07 | [Pedido #24](#cp-07--retiro-manual) | Aprobado funcionalmente en público. Códigos HTTP y confirmación directa idempotente sin captura en esta pasada. |
+
+### CP-00 — Preparación del inventario
+
+A las 16:53:22, el equipo ingresó como `STORE_ADMIN` y realizó un ajuste autorizado por la interfaz administrativa. Café con leche pasó de 3 disponibles y 3 reservados a 20 disponibles y 3 reservados. Se registró un `INVENTORY_ADJUSTMENT` de +17, con responsable y motivo «Reposición para pruebas de integración MVP-18 y preparación de demo».
+
+### CP-01 — Compra exitosa y retiro QR
+
+El pedido **#20** (`26a01616`), Café con leche por $1.500, tuvo pago sandbox `APPROVED`, retorno a Take&Go y estado `CONFIRMED`. El staff inició la preparación y se registró su finalización a las 17:42:11, con responsable. El pedido continuó en `PREPARING` hasta que se observó la habilitación automática a las 18:03. La ventana fue 18:03–18:08, con tolerancia hasta 18:13.
+
+Se generó el QR y el retiro se confirmó a las 18:06:13. El pedido quedó `COMPLETED`, con método QR y responsable registrado. Los saldos disponible/reservado fueron 20/3 al inicio, 19/4 tras reservar y 19/3 tras retirar. Se observó un `ORDER_RESERVED` de −1 y un `ORDER_FULFILLED` de 1. CP-07 complementa la cobertura de adicionales e ítems sin control de stock mediante retiro manual. Falta esa combinación en un mismo pedido con retiro QR.
+
+### CP-02 — Pago rechazado y liberación
+
+El pedido **#21** (`df31f2d8`) incluyó Café con leche, Leche de almendras y una Medialuna independiente, por $2.800. La operación de sandbox se contrastó con Neon. El pago quedó `REJECTED`, el pedido `CANCELLED` y la web mostró «El pago fue rechazado». El stock inicial y final fue 19/3, con un `ORDER_RESERVED` de −1 y un `ORDER_CANCELLED` de +1. La liberación del stock controlado se completó en presencia de ítems sin control de stock.
+
+### CP-03 — Vencimiento sin pago
+
+El pedido **#22** (`0cf8453c`) tuvo la misma combinación por $2.800. Se observó `RESERVED` con saldo 18/4. La reserva debía vencer a las 18:20:52.993 y el procesamiento se registró a las 18:21:07.911, unos 15 segundos después. El pedido quedó `EXPIRED` sin pago asociado, con saldo final 19/3 y un movimiento de reserva de −1 y otro de liberación de +1. La web mostró «Reserva vencida» y «Se venció el tiempo para pagar». Desaparecieron las acciones de pago y cancelación. La consulta de pago y su posible HTTP `404` quedaron sin comprobación directa.
+
+### CP-04 — Webhook duplicado
+
+El registro histórico indica HTTP `200` para el webhook válido, `401` para el aviso sin firma y `200` en tres reentregas de la misma notificación, sin movimientos de stock adicionales. Una lectura posterior mostró el pedido `f5663a5c` en `CONFIRMED`, pago `APPROVED` y un único movimiento de reserva. [Registro de MVP-17](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444)
+
+### CP-05 — Reutilización del QR
+
+Al volver a presentar la credencial exacta del pedido **#20**, la interfaz mostró «Pedido ya retirado. No entregar nuevamente.». Se conservaron `COMPLETED`, fecha original de retiro 18:06:13, método QR, responsable, saldo 19/3 y un único `ORDER_FULFILLED`. HTTP `200` con `alreadyPickedUp: true` corresponde al contrato y a la verificación local. La respuesta HTTP pública de esa repetición quedó sin captura directa. El consenso de CA-03 sigue pendiente. [Contrato MVP-12](../contracts/MVP-12-retiro-qr-manual.md#contrato-http)
+
+### CP-06 — Aislamiento entre buffets
+
+La lectura mostró nueve buffets, tres activos y seis `PENDING_SETUP`. SIS001 tenía dos asignaciones `STORE_ADMIN` y dos `STORE_EMPLOYEE`. Los demás buffets carecían de staff asignado. En PostgreSQL local aislado se verificó previamente HTTP `403` para el intento de retiro de staff de otro buffet. La pasada pública quedó bloqueada y se mantuvieron los permisos existentes. [Evidencia local de MVP-12](../contracts/MVP-12-retiro-qr-manual.md#evidencia-de-validación-local)
+
+### CP-07 — Retiro manual
+
+El pedido **#24** (`ee549cc2`) incluyó Café con leche, Leche de almendras y una Medialuna independiente, por $2.800. El pago sandbox fue `APPROVED` y el pedido se confirmó y preparó. La ventana fue 18:44–18:49. El retiro se confirmó a las 18:46:21 y el pedido quedó `COMPLETED`, con método `MANUAL` y responsable registrado. Se observó un `ORDER_RESERVED` de −1 y un `ORDER_FULFILLED` de 1.
+
+Al reutilizar el código en el formulario, la web mostró «Pedido no encontrado o no disponible». Se conservaron el estado, la hora original, el saldo 18/3 y los movimientos. Los códigos HTTP específicos y el reintento directo idempotente siguen respaldados por las pruebas locales. Durante la misma etapa, el pedido **#23** venció automáticamente y liberó su reserva una vez.
+
+### Incidencias de la pasada
+
+| ID | Observación | Pendiente |
+| --- | --- | --- |
+| INC-01 | El resumen anterior de #12 mostraba $2.800. El pedido persistió $2.300 y quedó sin adicional. Se canceló y liberó su reserva. #16, #21, #22 y #24 persistieron correctamente la combinación. | Investigar con Maca y Lauti. Reproducción inconsistente y causa de código sin identificar. |
+| INC-02 | El primer intento con cuenta personal dio un error de compatibilidad entre cuentas reales y de prueba. Con la cuenta de prueba, el botón Pagar quedó inicialmente deshabilitado. Luego se observaron aprobaciones y rechazos sandbox sin cambios de código o configuración. | Causa del botón deshabilitado pendiente de determinar. |
+| INC-03 | La barra del empleado muestra dos enlaces «Cocina». | Revisar duplicación visual. |
+| INC-04 | Cocina informa que el pedido está preparado. El cliente sigue viendo «En preparación» hasta la ventana. | Comportamiento conforme al contrato. Evaluar mejora de UX. |
+| INC-05 | La cola mostró pedidos confirmados históricos, algunos con ventanas vencidas y uno sin ventana. El equipo los dejó intactos. | Revisar con cocina el alcance de MVP y las reglas de no retiro. |
+
+### Criterios de cierre pendientes
+
+- **MVP-10.** La pasada respalda apertura de sandbox, retorno, aprobación, rechazo y vencimiento sin pago. Revisar la evidencia simulada de los cuatro estados con #106. El estado pendiente con pago iniciado y los controles interactivos que lista el contrato quedaron fuera de esta pasada. [Matriz de MVP-10](../contracts/MVP-10-checkout-web.md#matriz-de-aceptación-de-106) · [#106](https://github.com/Marilu-su/TakeAndGo/issues/106)
+- **MVP-12.** Se observaron QR y manual en pedidos distintos y consumo único. Queda acordar la interpretación de CA-03 y comprobar en público el aislamiento con staff de otro buffet real. La respuesta HTTP de los reintentos se conserva como evidencia local. [#109](https://github.com/Marilu-su/TakeAndGo/issues/109)
+- **MVP-18.** La evidencia funcional cubre compra hasta retiro, rechazo y vencimiento sin pago con liberación de stock. Maca y Lauti deben revisar la atribución de versiones, el alcance parcial de CP-01 y la variante con pago pendiente de CP-03, además de las incidencias abiertas, antes de decidir el cierre. [#115](https://github.com/Marilu-su/TakeAndGo/issues/115)
+- **MVP-20.** Confirmar el candidato de MVP-04 y el par de SHA de API y web, reunir la evidencia de MVP-19, disponer de staff de otro buffet y acordar CA-03. Falta ejecutar la pasada del candidato con pedido nuevo y documentar allí los casos, incluido CP-04. [#98](https://github.com/Marilu-su/TakeAndGo/issues/98) · [#116](https://github.com/Marilu-su/TakeAndGo/issues/116) · [#114](https://github.com/Marilu-su/TakeAndGo/issues/114)
 
 ## Registro para MVP-20
 
@@ -144,8 +224,8 @@ Completar una fila por caso y por ejecución. Estados permitidos: aprobado, fall
 | CP-02 | — | — | — | Rechazo, cancelación y liberación única | — | No ejecutado | — | — |
 | CP-03 | — | — | — | Expiración, checkout bloqueado y liberación única | — | No ejecutado | — | — |
 | CP-04 | — | — | — | Aviso duplicado sin efectos adicionales | — | No ejecutado | — | — |
-| CP-05 | — | — | — | Repetición sin segunda entrega ni consumo | — | No ejecutado | — | — |
+| CP-05 | — | — | — | HTTP `200` con `alreadyPickedUp: true`, alerta y sin segundo consumo ni cambios de auditoría | — | No ejecutado | — | — |
 | CP-06 | — | — | — | Staff ajeno rechazado | — | No ejecutado | — | — |
-| CP-07 | — | — | — | Retiro manual único y búsqueda posterior rechazada | — | No ejecutado | — | — |
+| CP-07 | — | — | — | Retiro manual único, búsqueda posterior `404` y confirmación directa repetida idempotente | — | No ejecutado | — | — |
 
 **Fuentes de reglas y alcance.** [Master](../reference/v2/TAKEANDGO_MASTER_V2_0.md) · [TDD-0005](../reference/v2/tdds/TDD-0005_INVENTARIO_RESERVAS_Y_MOVIMIENTOS.md) · [TDD-0007](../reference/v2/tdds/TDD-0007_PEDIDOS_VENTANAS_PAGO_Y_REEMBOLSO.md) · [TDD-0009](../reference/v2/tdds/TDD-0009_COCINA_Y_VENTA_PRESENCIAL.md) · [TDD-0010](../reference/v2/tdds/TDD-0010_RETIRO_QR_Y_FALLBACK_MANUAL.md) · [#52](https://github.com/Marilu-su/TakeAndGo/issues/52) · [#57](https://github.com/Marilu-su/TakeAndGo/issues/57) · [#104](https://github.com/Marilu-su/TakeAndGo/issues/104) · [#106](https://github.com/Marilu-su/TakeAndGo/issues/106) · [#107](https://github.com/Marilu-su/TakeAndGo/issues/107) · [#109](https://github.com/Marilu-su/TakeAndGo/issues/109) · [#115](https://github.com/Marilu-su/TakeAndGo/issues/115).
