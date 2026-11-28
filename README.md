@@ -98,7 +98,7 @@ GitHub Actions selecciona las comprobaciones de API y web según los cambios del
 ## Documentación técnica
 
 - [Guía de API](apps/api/README.md) y [guía web](apps/web/README.md). Para versiones, comandos de arranque y despliegue vigentes, usá este README y T08.
-- [Decisión de arquitectura](docs/architecture/ADR-0001-cloud-stack.md), [diagrama cloud](docs/diagrams/cloud-architecture.md) y [ADR de autenticación](docs/architecture/ADR-0002-autenticacion.md).
+- [Arquitectura implementada y módulos](docs/architecture/ARQUITECTURA-IMPLEMENTADA.md), [decisión de arquitectura](docs/architecture/ADR-0001-cloud-stack.md), [diagrama cloud de referencia](docs/diagrams/cloud-architecture.md) y [ADR de autenticación](docs/architecture/ADR-0002-autenticacion.md).
 - Contratos de [ventanas de retiro](docs/contracts/MVP-09-ventanas-retiro.md), [checkout web](docs/contracts/MVP-10-checkout-web.md), [cocina](docs/contracts/MVP-11-cocina-operativa.md) y [retiro QR y manual](docs/contracts/MVP-12-retiro-qr-manual.md).
 - [Registro de decisiones asistidas por IA](AI-DECISIONS.md).
 
