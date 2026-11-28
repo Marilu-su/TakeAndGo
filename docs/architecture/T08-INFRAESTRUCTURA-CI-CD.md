@@ -12,7 +12,7 @@ Los [TDD-0001–0014](../reference/v2/tdds/TDD_INDEX_V1.md) son referencias vers
 - Abrir un PR a `develop` con alcance, TDD/RN cuando aplique, evidencia y límites. Pedir revisión cruzada de otra persona del equipo. Obtener al menos una aprobación y un resultado exitoso de `PR checks` antes de integrar.
 - Promover con un PR de release desde `develop` hacia `main`. Registrar SHA, cambios, migraciones, evidencia de integración, smoke checks previstos y versión de rollback. Verificar que el SHA aprobado sea el promovido.
 - Propuesta para ambas ramas: exigir PR y una aprobación cruzada, descartar aprobaciones obsoletas cuando cambie el diff, exigir resolución de conversaciones y el contexto `PR checks` de GitHub Actions, bloquear force-push y eliminación, y limitar excepciones administrativas. Confirmar el nombre del contexto en un PR antes de activar la regla. Considerar revisión de propietarios para cambios en `.github/workflows/` y `.github/ci/`.
-- El ruleset [Protección main y develop](https://github.com/Marilu-su/TakeAndGo/rules/23904079) está deshabilitado. Quedan pendientes en [MVP-03 / #99](https://github.com/Marilu-su/TakeAndGo/issues/99) la aprobación, activación y verificación por rama del PR cruzado y de `PR checks` obligatorio. El criterio de PR y CI exigibles de T08 sigue abierto hasta esa verificación.
+- El ruleset «Protección main y develop» se observó como `disabled` en la auditoría. Sigue pendiente confirmar su estado vigente y las reglas efectivas de ambas ramas, incluidas revisión cruzada, `PR checks` obligatorio y restricciones de push. La ejecución exitosa del job acredita CI, mientras que el ruleset determina si GitHub lo exige. [Ruleset](https://github.com/Marilu-su/TakeAndGo/rules/23904079) · [MVP-03 / #99](https://github.com/Marilu-su/TakeAndGo/issues/99)
 
 ## CI y runtime
 
@@ -33,9 +33,10 @@ El check exige una selección exitosa y `success` explícito de cada suite aplic
 
 | Entorno | Configuración y uso |
 | --- | --- |
-| Desarrollo | API local en `3001`, web en `3000`, PostgreSQL y Auth de desarrollo. Cada persona usa su configuración local. Aplicar migraciones y, cuando haga falta, cargar fixtures en una base descartable. |
-| Integración | `develop` integra código. Actions valida con PostgreSQL efímero para API y valores ficticios para web. Para probar autenticación real, hace falta un entorno de integración aislado con API, datos y Neon Auth propios. Su aprovisionamiento y ejecución completa quedan pendientes. |
-| Producción | Objetivo de promoción desde `main` con frontend, API, DB y Auth separados de integración. El workflow Vercel vigente usa producción desde `develop`. T32 debe establecer la separación y el disparador de release y verificar los servicios públicos. |
+| Desarrollo local | API en `3001`, web en `3000` y PostgreSQL local aislado. PostgreSQL 16 es la referencia reproducible. Cada persona usa su configuración local. |
+| CI | GitHub Actions usa PostgreSQL 16 efímero por job y configuración ficticia en web. Las pruebas de persistencia locales requieren una instancia identificada. [Guía de persistencia](../../apps/api/README.md#entornos-y-pruebas-de-persistencia) |
+| Demo pública observada | Web en Vercel y API en Render desde `develop`. Neon PostgreSQL 18 para persistencia y Neon Auth para identidad. El nombre `production` de la rama Neon y el destino `--prod` de Vercel identifican recursos de plataforma. La separación de entornos sigue pendiente de verificación. |
+| Objetivo de release | T32 plantea promoción desde `main`, con frontend, API, PostgreSQL y Auth separados del ambiente de integración. |
 
 Plantillas: [API](../../apps/api/.env.example) y [web](../../apps/web/.env.example).
 
@@ -56,9 +57,25 @@ Usar configuración local ignorada o gestores de secretos, con permisos mínimos
 En `apps/api`, con `DATABASE_URL` de una base descartable o del ambiente aprobado:
 
 1. Ejecutar `npm ci` para instalar dependencias y generar Prisma Client.
-2. Crear migraciones solo en desarrollo con `npm run db:migrate -- --name <nombre>` y revisar el SQL versionado en [Prisma](../../apps/api/prisma/).
-3. Aplicar migraciones existentes con `npm run db:deploy` en integración y producción. En CI se aplican sobre PostgreSQL limpio antes de las pruebas.
-4. Ejecutar `npm run db:seed` cuando se necesiten fixtures de desarrollo o demo. El [seed](../../apps/api/prisma/seed.ts) usa IDs y código de buffet fijos y `upsert` para conservar registros existentes. La ejecución repetida y la preparación de cuentas Auth requieren evidencia por separado. No ejecutar el seed de demo en producción.
+2. Crear migraciones solo en desarrollo y revisar el SQL versionado. Los comandos locales con `prisma7.config.ts` están en la [guía de Prisma](../../apps/api/README.md#prisma-client-migraciones-y-seed).
+3. CI aplica las migraciones versionadas sobre su PostgreSQL efímero antes de las pruebas. El build de Render observado aplica las migraciones pendientes sobre el destino desplegado.
+4. Cargar fixtures con el seed cuando se necesiten en desarrollo local. El [seed](../../apps/api/prisma/seed.ts) usa IDs y código de buffet fijos y conserva los registros existentes. Las cuentas y ámbitos de Auth se preparan por separado. Reservar las operaciones sobre servicios desplegados para el procedimiento autorizado.
+
+## Despliegue y observabilidad de la demo
+
+La auditoría de integración del **28/11/2026** registró la siguiente configuración. El contrato histórico del Checkpoint 1 documenta la integración base de frontend, backend y base de datos. En la revisión del 13/11 todavía faltaba identificar la URL pública de la API. [Contrato del Checkpoint 1](CHK1-INTEGRATION-CONTRACT.md) · [Revisión del 13/11](../audits/T04-DESPLIEGUE-PUBLICO-2026-11-13.md) · [Registro MVP-18](../qa/MVP-13-casos-prueba.md#evidencia-de-integración-de-mvp-18--28112026)
+
+| Servicio | Evidencia y alcance |
+| --- | --- |
+| Render | Servicio **TakeAndGo**, plan **Free**, rama `develop`, auto-deploy por commit y raíz `apps/api`. Build observado: `npm ci --include=dev && npm run build && npm run db:deploy`. Inicio: `npm start`. Health check: `/health`. SHA observado durante la auditoría: `86825675360a79f133301175634c2ef0484ab48e`, sin reconfirmación por escenario. |
+| Neon | Proyecto `takeandgo-dev`, rama `production`, PostgreSQL 18, base `neondb`. La auditoría registró 21 migraciones finalizadas. CI y el perfil local de referencia utilizan PostgreSQL 16. Las pruebas de persistencia se ejecutan exclusivamente contra PostgreSQL aislado. |
+| Vercel | La evidencia aportada de despliegue registra una ejecución exitosa para `f8bfd6ec1c746608d412fc17bdf66e17598bac95`. El SHA servido por la URL pública sigue pendiente de confirmación. [Checks del commit](https://github.com/Marilu-su/TakeAndGo/commit/f8bfd6ec1c746608d412fc17bdf66e17598bac95/checks) · [Workflow](../../.github/workflows/deploy-web.yml) |
+
+Render Free puede suspender el proceso por inactividad y demorar el primer acceso mientras vuelve a arrancar. Su disco es efímero y los procesos periódicos de Take&Go dependen de que la API esté en ejecución. Los datos de negocio se guardan en Neon. [Limitaciones de Render Free](https://render.com/docs/free#free-web-services) · [Arranque de la API](../../apps/api/src/index.ts)
+
+El contrato vigente de `/health` devuelve HTTP `200` y `status: "ok"` mientras responda la API. `database: "error"` indica indisponibilidad de PostgreSQL. Un monitor que evalúe solo HTTP puede mostrar disponibilidad de la API aunque PostgreSQL esté caído. El equipo informó un monitoreo de health cada diez minutos. Queda pendiente confirmar su intervalo efectivo, la condición evaluada y el acceso a logs de build y runtime para el candidato. [Contrato de health](../../apps/api/README.md#health-check) · [MVP-03 / #99](https://github.com/Marilu-su/TakeAndGo/issues/99)
+
+El auto-deploy de Render por commit y el workflow de Vercel se disparan independientemente de los jobs de CI. En particular, `workflow_dispatch` de Vercel puede iniciar un deploy sin esperar `PR checks` del mismo SHA. Antes de la defensa, confirmar ambos SHA servidos, las ejecuciones de CI y despliegue correspondientes, la disponibilidad de logs y la señal de monitoreo. Vincular esa evidencia con el candidato de MVP-04. [Workflow de Vercel](../../.github/workflows/deploy-web.yml) · [MVP-04 / #98](https://github.com/Marilu-su/TakeAndGo/issues/98)
 
 ## Despliegue y rollback
 
@@ -89,9 +106,9 @@ El [plan de T08](../reference/planning/TAKEANDGO_PLAN_VERIFICADO_REPO_2026-11-12
 | Hallazgos de npm audit | Web pasó de 15 a 12 entradas tras la actualización acotada de Next.js, Sharp y source-map-js. El árbol web sin desarrollo pasó de 8 a 5. API conserva 3 altas encadenadas a un mismo aviso de Effect. Ver alcance y decisiones abajo. |
 | Fuentes web | `next/font/google` descarga Geist y Geist Mono durante el build. La compilación local pasó con acceso a Google Fonts. Para reproducibilidad sin cambiar el diseño, evaluar versionar exactamente las mismas variantes y subconjuntos con licencias y hashes y usar `next/font/local` en un cambio revisado. |
 
-La última corrida completa de [PR CI del #96](https://github.com/Marilu-su/TakeAndGo/actions/runs/46006358277) validó `ec6315fa0b4aa92288ed18cfbf2e5df0248acb2b` tras integrar `develop`. Pasaron Detectar cambios (27 pruebas del selector y del check), API (tipos, build, migraciones y tests), Web (lint, typegen, tipos, tests y build con el lockfile actualizado) y `PR checks`.
+Una corrida histórica de [PR CI del #96](https://github.com/Marilu-su/TakeAndGo/actions/runs/46006358277) validó `ec6315fa0b4aa92288ed18cfbf2e5df0248acb2b` tras integrar `develop`. Pasaron Detectar cambios (27 pruebas del selector y del check), API (tipos, build, migraciones y tests), Web (lint, typegen, tipos, tests y build con el lockfile actualizado) y `PR checks`.
 
-Las pruebas de selección cubren PR solo API, solo frontend, mixtos, documentales y de infraestructura compartida. También cubren fallo, cancelación, omisión inesperada y resultado ausente. GitHub ejecutó esas pruebas en el selector del PR mixto y se observó la orquestación completa para ese PR. Queda pendiente observar las demás combinaciones a nivel de workflow con PR reales.
+La auditoría de cierre verificó **28 pruebas locales del selector y gate**, con cero fallos y omisiones. #144 pasó API CI, Web CI y `PR checks`. #147 pasó el gate con las suites omitidas por alcance documental. #148 y #149 pasaron Web CI y el gate. Los PR #147, #148 y #149 ya están integrados. [CI #144](https://github.com/Marilu-su/TakeAndGo/actions/runs/46181581414) · [CI #147](https://github.com/Marilu-su/TakeAndGo/actions/runs/46194286326) · [CI #148](https://github.com/Marilu-su/TakeAndGo/actions/runs/46195253858) · [CI #149](https://github.com/Marilu-su/TakeAndGo/actions/runs/46195787761)
 
 ### Seed, acceso y roles
 
@@ -115,4 +132,4 @@ La repetición de acceso y roles en el entorno de integración queda pendiente d
 - **Web pendiente.** Quedan 1 crítica y 3 altas ligadas a Better Auth, los paquetes de Neon Auth y Zod, más 1 baja de Drizzle. Las 7 moderadas son de la cadena de ESLint y minimatch, ausentes al omitir desarrollo. La interfaz usa email y contraseña y no se encontró habilitación explícita de OAuth Proxy o Magic Link, pero el handler delega rutas al SDK y la configuración administrada del proveedor no fue verificada. Neon Auth 0.7.0-beta aún declara Better Auth 1.7.6. Se dejó pendiente una versión compatible del proveedor y la validación en integración; no se forzaron sus dependencias. [Better Auth](https://github.com/better-auth/better-auth/security/advisories) · [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 - **API pendiente.** Las 3 entradas altas corresponden a Prisma → @prisma/config → Effect. Aparecen incluso con `--omit=dev` por la resolución del árbol que incluye a Prisma como peer de @prisma/client. La ruta identificada en el repo es la configuración y CLI de Prisma; no se estableció exposición por la API HTTP. @prisma/config 7.10.1 fija Effect 3.20.0. Se evitó el downgrade mayor sugerido por npm y un override fuera del pin sin validar generación, migraciones y pruebas de persistencia. [Aviso de Effect](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
 
-T32 toma la validación de Vercel y dominio/API cloud, la separación real de entornos, PostgreSQL y Auth gestionados, migraciones y secretos, proveedores de IA/STT y push, estrategia de jobs y persistencia tras reinicio, health y observabilidad, smoke checks, promoción y rollback automatizados. Para T08 quedan la revisión cruzada, la integración manual del PR, la verificación de las protecciones y la revisión de los TDD concretos.
+T32 conserva como pendientes la acreditación del candidato, la separación efectiva de entornos, el control de promoción y rollback y la evidencia de observabilidad. El PR #96 de T08 está integrado. Quedan la verificación de protecciones efectivas y la revisión de los TDD concretos. [PR #96](https://github.com/Marilu-su/TakeAndGo/pull/96)
