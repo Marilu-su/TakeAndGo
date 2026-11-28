@@ -1,97 +1,68 @@
 # Take&Go — API
 
-Backend de Take&Go, desarrollado con Node.js, TypeScript y Express. Utiliza PostgreSQL como base de datos y Prisma ORM 7 como capa de acceso a datos.
+Backend modular de Take&Go con Node.js, TypeScript, Express, PostgreSQL y Prisma.
 
-## Requisitos
+## Preparar la persistencia local
 
-- Node.js 22 o superior
-- npm
-- Una base de datos PostgreSQL (local o gestionada, por ejemplo Neon)
+Usá **Node.js 24.22.0** y **npm 11.19.1**, las versiones fijadas por el repositorio. CI utiliza **PostgreSQL 16**. El lockfile de la API fija la CLI de Prisma en **7.10.1**, y `@prisma/client` y `@prisma/adapter-pg` en **7.10.0**. [Runtime y CI](../../docs/architecture/T08-INFRAESTRUCTURA-CI-CD.md#ci-y-runtime)
 
-## Configuración
+Prepará una instancia PostgreSQL local aislada con la base `takeandgo`, un rol de desarrollo propio y una contraseña exclusiva. El perfil habitual para pruebas escucha en `127.0.0.1:5434`. El [README principal](../../README.md#postgresql-y-prisma) incluye un ejemplo para iniciar PostgreSQL 16 con Docker. Confirmá el puerto, la base y el rol antes de usar la conexión.
 
-Todos los comandos se ejecutan desde `apps/api`.
+Desde `apps/api`, ejecutá `npm ci` y copiá [`.env.example`](.env.example) a `.env`. En PowerShell, podés usar `Copy-Item .env.example .env` y `npm.cmd` si la política de ejecución bloquea `npm.ps1`.
 
-1. Instalar dependencias:
-
-```bash
-   npm install
-```
-
-   Al finalizar, se ejecuta automáticamente `prisma generate`, que genera el cliente de Prisma en `src/generated/prisma`. Esa carpeta no se versiona.
-
-2. Crear el archivo de variables de entorno a partir del ejemplo:
-
-```bash
-   cp .env.example .env
-```
-
-   En Windows (PowerShell): `Copy-Item .env.example .env`
-
-3. Completar `DATABASE_URL` en `.env` con la conexión a tu base de datos.
-
-## Variables de entorno
-
-| Variable | Descripción | Ejemplo |
-| --- | --- | --- |
-| `PORT` | Puerto del servidor | `3001` |
-| `CORS_ORIGIN` | Origen permitido para CORS (URL del frontend) | `http://localhost:3000` |
-| `DATABASE_URL` | Conexión a PostgreSQL | `postgresql://USER:PASSWORD@HOST:5432/takeandgo?sslmode=verify-full` |
-| `NEON_AUTH_URL` | URL de Neon Auth (panel de Neon → Better Auth). Si no se define, ningún request se considera autenticado | `https://ep-xxx.neonauth.region.aws.neon.tech/neondb/auth` |
-
-El archivo `.env` no se versiona. Nunca subir connection strings reales al repositorio.
-
-## Base de datos de desarrollo
-
-Cada integrante utiliza su propia base de datos de desarrollo. Lo que se comparte a través del repositorio son las **migraciones** y el **seed**, de modo que todas las bases tengan la misma estructura y los mismos datos iniciales.
-
-Para crear una base gratuita en Neon:
-
-1. Crear una cuenta en https://neon.tech y un proyecto nuevo.
-2. En **Connect**, desactivar **Connection pooling** y copiar la connection string. Las migraciones de Prisma requieren conexión directa.
-3. Pegarla en `DATABASE_URL` dentro de `.env`, reemplazando `sslmode=require` por `sslmode=verify-full` (mantiene la verificación del certificado y evita el aviso de seguridad de `pg`).
-
-## Comandos de base de datos
-
-| Comando | Descripción |
+| Variable | Uso |
 | --- | --- |
-| `npm run db:migrate` | Crea y aplica migraciones en desarrollo |
-| `npm run db:deploy` | Aplica las migraciones existentes sin crear nuevas (producción) |
-| `npm run db:seed` | Carga los datos iniciales |
-| `npm run db:generate` | Regenera el cliente de Prisma |
-| `npm run db:studio` | Abre Prisma Studio para inspeccionar los datos |
+| `DATABASE_URL` | Conexión de la API y de Prisma CLI. Formato local: `postgresql://ROL:CLAVE_LOCAL@127.0.0.1:5434/takeandgo`. Reemplazá los marcadores y codificá caracteres reservados de la contraseña cuando corresponda. |
+| `PORT`, `CORS_ORIGIN` | Puerto de la API y origen de la web. Para el arranque local habitual, `3001` y `http://localhost:3000`. |
+| `NEON_AUTH_URL` | Servicio de identidad requerido para peticiones autenticadas. Usá el mismo entorno de Auth autorizado en la web. Esta variable es independiente de la conexión PostgreSQL. |
+| `PAYMENT_PROVIDER` | Usá `fake` para desarrollo local con pagos simulados. |
 
-### Preparar una base desde cero
+Guardá los valores reales fuera de Git. Una variable de proceso ya definida puede prevalecer sobre el valor de `.env`. Comprobá el destino efectivo antes de ejecutar comandos que escriban en la base.
 
-```bash
-npm run db:deploy
-npm run db:seed
-```
+## Prisma Client, migraciones y seed
 
-### Modificar el modelo de datos
+Los comandos se ejecutan desde `apps/api`. [`prisma7.config.ts`](prisma7.config.ts) selecciona [el esquema](prisma/schema.prisma), [el directorio de migraciones](prisma/migrations/), la conexión y el comando de seed.
 
-1. Editar `prisma/schema.prisma`.
-2. Crear la migración con un nombre descriptivo:
+| Operación | Comando |
+| --- | --- |
+| Generar o regenerar Prisma Client | `npm run db:generate -- --config prisma7.config.ts` |
+| Aplicar migraciones versionadas pendientes | `npm run db:deploy -- --config prisma7.config.ts` |
+| Crear y aplicar una migración en una base local de desarrollo | `npm run db:migrate -- --config prisma7.config.ts --name nombre_descriptivo` |
+| Cargar datos iniciales en la base local de desarrollo | `npm run db:seed -- --config prisma7.config.ts` |
+| Inspeccionar la base local con Prisma Studio | `npm run db:studio -- --config prisma7.config.ts` |
 
-```bash
-   npx prisma migrate dev --name agregar_organization
-```
+`npm ci` también ejecuta `prisma generate` mediante `postinstall`. El cliente generado queda en `src/generated/prisma` y se mantiene fuera de Git. Para preparar una base nueva, aplicá las migraciones versionadas y, si necesitás datos de demo, ejecutá el seed. Para cambiar el modelo, revisá el SQL generado y versioná el esquema junto con la nueva migración. Conservá el historial de migraciones ya integradas.
 
-   En PowerShell no usar `npm run db:migrate -- --name ...`: PowerShell descarta el `--` y Prisma termina pidiendo el nombre de forma interactiva.
+El [seed](prisma/seed.ts) prepara la organización UTN FRLP, el buffet SIS001, su horario de retiro, tres categorías, tres productos, dos adicionales, sus asociaciones y saldos iniciales. Usa `upsert` con actualizaciones vacías para conservar registros y saldos existentes. Las cuentas de Auth, asignaciones de staff, pedidos y pagos se preparan por separado.
 
-3. Versionar el cambio en `schema.prisma` junto con la carpeta generada en `prisma/migrations`.
+## Modelo e integridad
 
-No modificar migraciones que ya fueron integradas a `develop`: cada cambio se agrega como una migración nueva.
+| Área | Entidades y relaciones principales |
+| --- | --- |
+| Organización e identidad | `Organization` agrupa `Store`. Cada buffet tiene código único y puede tener un `StorePickupSchedule`. `CustomerStoreMembership` vincula clientes y buffets con clave compuesta. `StaffScope` vincula un usuario autenticado con su organización y, según el rol, con un buffet. |
+| Catálogo y stock | `Category`, `Product` y `Addition` pertenecen a un buffet. Las claves foráneas compuestas mantienen las relaciones categoría–producto y producto–adicional dentro del mismo buffet. Cada producto o adicional con seguimiento tiene un registro de stock único. `StockMovement` registra los cambios de inventario. |
+| Pedido y retiro | `Order` pertenece a un cliente y buffet, con número único dentro del buffet. `OrderItem` y `OrderItemAddition` conservan nombres y precios históricos aunque se elimine el vínculo al catálogo. `PickupToken` guarda un hash único vinculado al pedido. |
+| Pago | `Payment` tiene una relación única por pedido e identificadores de proveedor únicos cuando existen. `PaymentCompensation` registra a lo sumo una compensación por pago. |
 
-## Acceso a la base desde el código
+El esquema documenta relaciones y claves. El SQL de migraciones añade reglas como el orden y los límites de los horarios de retiro. La unicidad del nombre activo de una categoría usa `storeId` y `activeNameKey`. [Esquema Prisma](prisma/schema.prisma) · [Migración de horarios](prisma/migrations/20261127220000_horario_buffet_demo/migration.sql)
 
-El backend accede a la base exclusivamente mediante el cliente compartido:
+Los repositorios reutilizan [`getPrisma()`](src/infrastructure/database/prisma.ts), que inicializa el cliente una vez por proceso con `PrismaPg` y `DATABASE_URL`. Cuando un flujo comparte una transacción, los repositorios reciben su cliente transaccional.
 
-```ts
-import { getPrisma } from './infrastructure/database/prisma';
-```
+- **Pedido y stock.** La creación de la reserva toma un bloqueo transaccional por buffet y escribe pedido, ítems, adicionales, saldos y movimientos en la misma transacción. Si falla la reserva, se revierte la creación. [Adaptador de reservas](src/modules/order/infrastructure/prismaOrderReservation.ts)
+- **Pago y vencimiento.** El adaptador aplica transiciones condicionales de pago y pedido, y libera stock cuando corresponde dentro de la transacción. Las claves únicas y las condiciones de estado limitan la repetición de efectos. [Adaptador de pago y stock](src/modules/payment/infrastructure/prismaPaymentOrderStockAdapter.ts) · [Contrato de checkout](../../docs/contracts/MVP-05-contrato-checkout.md)
+- **Retiro.** La confirmación efectiva registra actor, fecha y método, y consume el reservado en la misma transacción. Repetir la credencial exacta devuelve el estado existente y conserva stock y auditoría. [Contrato de retiro](../../docs/contracts/MVP-12-retiro-qr-manual.md)
 
-No crear instancias propias de `PrismaClient` ni conexiones directas a PostgreSQL.
+## Entornos y pruebas de persistencia
+
+| Entorno | Uso |
+| --- | --- |
+| PostgreSQL local | Desarrollo, migraciones, seed y pruebas de persistencia en una instancia aislada identificada. |
+| GitHub Actions | PostgreSQL 16 efímero por job, en el perfil `127.0.0.1:5434/takeandgo`. El workflow aplica migraciones antes de ejecutar la suite. |
+| Neon | Persistencia gestionada del entorno desplegado. Las conexiones y los cambios de esquema se gestionan como parte del despliegue autorizado. |
+
+**Está prohibido ejecutar pruebas de persistencia contra Neon o cualquier base compartida.** Para pruebas sin persistencia, ejecutá `npm test` con `DATABASE_URL` ausente del entorno del proceso. Para persistencia, verificá listener, base, rol e identidad de la instancia local antes de habilitarla. Exportá la conexión autorizada en el proceso de pruebas. El guard se precarga por npm y se importa en los archivos de persistencia para cubrir la ejecución directa. Rechaza una URL explícita fuera del perfil sin mostrar credenciales. La comprobación de URL por sí sola no acredita la identidad de la instancia.
+
+Las integraciones con verificación de identidad conservan sus controles adicionales. El perfil específico de E.2 exige activación explícita, rol dedicado, base descartable y verificación de su marcador. [Guard de pruebas](test/support/testDatabaseUrl.ts) · [API CI](../../.github/workflows/api-ci.yml) · [Procedimiento E.2](../../docs/contracts/MVP-09-integracion-E2.md) · [Arquitectura cloud](../../docs/diagrams/cloud-architecture.md)
 
 ## Ejecución
 
@@ -100,23 +71,12 @@ No crear instancias propias de `PrismaClient` ni conexiones directas a PostgreSQ
 | `npm run dev` | Servidor de desarrollo con recarga automática |
 | `npm run build` | Compila a JavaScript en `dist` |
 | `npm start` | Ejecuta la versión compilada |
-| `npm test` | Ejecuta los tests |
+| `npm test` | Ejecuta los tests con el guard de conexión |
 | `npm run typecheck` | Verifica tipos sin compilar |
 
 ## Health check
 
-`GET /health` responde siempre `200` con `status: "ok"` mientras la API esté disponible, e informa el estado de la base de datos en el campo `database`:
-
-```json
-{
-  "status": "ok",
-  "service": "take-and-go-api",
-  "database": "ok",
-  "timestamp": "2026-10-07T23:56:35.760Z"
-}
-```
-
-`database` vale `"error"` si la base no responde dentro de 3 segundos o si `DATABASE_URL` no está configurada.
+Mientras la API responde, `GET /health` devuelve HTTP `200`, `status: "ok"`, `service: "take-and-go-api"` y un `timestamp` ISO 8601. La disponibilidad de PostgreSQL se lee en `database`. El valor es `"ok"` si responde `SELECT 1`, y `"error"` ante un fallo de conexión, configuración ausente o vencimiento del timeout de tres segundos. [Comprobación de base](src/infrastructure/database/checkDatabase.ts) · [Contrato de integración](../../docs/architecture/CHK1-INTEGRATION-CONTRACT.md#health-check-del-backend)
 
 ## Endpoints
 
