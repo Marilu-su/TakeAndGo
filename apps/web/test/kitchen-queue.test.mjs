@@ -25,7 +25,7 @@ const order = (overrides = {}) => ({
   ...overrides,
 });
 
-function mockApi(t, handle, getStore = () => 'demo') {
+function mockApi(t, handle, getStore = () => 'demo', role = 'STORE_EMPLOYEE') {
   const previous = process.env.NEXT_PUBLIC_API_URL;
   process.env.NEXT_PUBLIC_API_URL = 'http://api.example.test';
   t.after(() => {
@@ -36,7 +36,7 @@ function mockApi(t, handle, getStore = () => 'demo') {
     if (url === '/api/auth/token') return Response.json({ token: 'jwt-prueba' });
     assert.equal(options.headers.get('Authorization'), 'Bearer jwt-prueba');
     const path = new URL(url).pathname;
-    if (path === '/api/v1/me') return Response.json({ userId: 'empleado', role: 'STORE_EMPLOYEE', storeId: getStore() });
+    if (path === '/api/v1/me') return Response.json({ userId: 'empleado', role, storeId: getStore() });
     return handle(path, options);
   });
 }
@@ -49,6 +49,25 @@ function staffSession(key = 'demo') {
 function renderQueue() {
   return render(staffSession());
 }
+
+test('navegación DOM: el empleado tiene un solo enlace Cocina', async t => {
+  mockApi(t, path => assert.fail(`Solicitud inesperada: ${path}`));
+  const view = render(createElement(AppRouterContext.Provider, { value: router },
+    createElement(SessionShell, { staff: true }, 'Sesión de empleado')));
+  await view.findByText('Sesión de empleado');
+  const kitchen = within(view.getByRole('navigation')).getByRole('link', { name: 'Cocina', exact: true });
+  assert.equal(kitchen.getAttribute('href'), '/cocina');
+});
+
+test('navegación DOM: el administrador de buffet conserva Cocina y retiros', async t => {
+  mockApi(t, path => assert.fail(`Solicitud inesperada: ${path}`), undefined, 'STORE_ADMIN');
+  const view = render(createElement(AppRouterContext.Provider, { value: router },
+    createElement(SessionShell, { admin: true }, 'Sesión de administrador')));
+  await view.findByText('Sesión de administrador');
+  const nav = within(view.getByRole('navigation'));
+  assert.equal(nav.getByRole('link', { name: 'Administración' }).getAttribute('href'), '/admin');
+  assert.equal(nav.getByRole('link', { name: 'Cocina y retiros' }).getAttribute('href'), '/cocina');
+});
 
 test('cocina DOM: muestra confirmado, productos, adicionales y horario de Buenos Aires', async t => {
   mockApi(t, path => {
