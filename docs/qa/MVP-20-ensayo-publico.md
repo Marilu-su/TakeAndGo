@@ -1,17 +1,19 @@
 # MVP-20 — Ensayo público y casos límite
 
-**Estado.** Procedimiento preparado. CP-01 a CP-07 del candidato definitivo siguen como **No ejecutado**.
+**Estado.** La pasada del 28/11/2026 obtuvo evidencia funcional sobre un par identificado. MVP-20 queda abierto por cobertura incompleta. Los resultados por caso, pedidos y conciliación de stock se mantienen en la [matriz única de MVP-13](MVP-13-casos-prueba.md#registro-para-mvp-20).
 
 Completar un pedido nuevo hasta RETIRADO (`COMPLETED` en la API) sin editar la base durante el recorrido. Ejecutar los casos límite en la combinación de API y web confirmada para MVP-04. Registrar cada resultado exclusivamente en la [matriz de MVP-13](MVP-13-casos-prueba.md#registro-para-mvp-20). La matriz contiene los pasos completos y la evidencia previa. [MVP-20 #114](https://github.com/Marilu-su/TakeAndGo/issues/114) · [MVP-04 #98](https://github.com/Marilu-su/TakeAndGo/issues/98)
 
-## Candidato provisional y condiciones de inicio
+## Versiones e identificación de la pasada
 
-| Componente | URL | Referencia disponible |
+| Componente | URL | Evidencia de identificación |
 | --- | --- | --- |
-| API en Render | [API de demo](https://takeandgo.onrender.com) | `d8c9df72b3551b95314ee56c14dbc621954c3fc4`, SHA de Render informado para la preparación. Reconfirmar el servicio activo antes y después de la pasada. |
-| Web en Vercel | [Web de demo](https://take-and-go-web.vercel.app) | `44670e780f9b0d462a0fff337d1713326bc54b65`, último workflow exitoso informado. Confirmar directamente el SHA servido y la API a la que apunta la web. |
+| API en Render | [API de demo](https://takeandgo.onrender.com) | `2e69db39d6275c2299028e81097a38448d2d07fa`, observado activo desde las 20:12 ART. Coincide con el `develop` verificado. |
+| Web en Vercel | [Web de demo](https://take-and-go-web.vercel.app) | `44670e780f9b0d462a0fff337d1713326bc54b65`, verificado directamente en el panel como Ready, Latest, Production y Current para `take-and-go-web.vercel.app`. |
 
-Un workflow exitoso acredita la ejecución de un deploy. Para identificar el candidato se requiere la confirmación de ambas plataformas. Los SHA documentales de Git se registran por separado. [Infraestructura y CI](../architecture/T08-INFRAESTRUCTURA-CI-CD.md#despliegue-y-observabilidad-de-la-demo)
+El 28/11 a las 20:22:20 ART, `/health` informó `status: "ok"` y `database: "ok"`. El diff de Git entre los SHA de web y API contiene solo documentación del PR #150. Las observaciones del panel y de health identifican el par durante la sesión. Quedó sin acreditar una reconfirmación de ambos SHA al finalizar la pasada. [PR #150](https://github.com/Marilu-su/TakeAndGo/pull/150) · [Infraestructura y CI](../architecture/T08-INFRAESTRUCTURA-CI-CD.md#despliegue-y-observabilidad-de-la-demo)
+
+### Condiciones de inicio para las verificaciones restantes
 
 - [ ] **Ivo** confirma ambos SHA, URL, CI, migraciones, comunicación web–API y salud de PostgreSQL. En `/health`, comprobar `database: "ok"` además del HTTP. Verificar los logs y la señal del monitor que se usará durante el ensayo.
 - [ ] **Ivo y Maca** confirman SIS001 activo, catálogo, adicional asociado, saldos disponibles y reservados, y ventanas ofrecidas para el día en `America/Argentina/Buenos_Aires`. El stock esperado se toma del saldo efectivo de la sesión. [Preparación de MVP-13](MVP-13-casos-prueba.md#preparación-común) · [Ventanas de retiro](../contracts/MVP-09-ventanas-retiro.md)
@@ -24,7 +26,7 @@ Un workflow exitoso acredita la ejecución de un deploy. Para identificar el can
 
 | Pendiente | Responsable propuesto y condición |
 | --- | --- |
-| SHA servido por Vercel | Ivo confirma el deploy servido y la referencia de API. La pasada definitiva comienza cuando el par queda identificado. |
+| Reconfirmación del par desplegado | Vercel y Render quedaron identificados durante la sesión. Ivo verifica ambos nuevamente al retomar el ensayo y registra el par al cierre. |
 | Staff de otro buffet | Ivo confirma una cuenta existente y autorizada en un segundo buffet real. Sin esa cuenta, CP-06 queda bloqueado. |
 | CA-03 de TDD-0010 | Maca y Lauti acuerdan con el equipo si la advertencia operativa con HTTP `200` y `alreadyPickedUp: true` satisface #109. Hasta entonces, CP-05 no acredita el cierre de ese criterio. |
 | Monitoreo efectivo | Ivo demuestra acceso a logs, intervalo y señal evaluada, incluido cómo se detecta un error de PostgreSQL con HTTP `200`. [MVP-03 #99](https://github.com/Marilu-su/TakeAndGo/issues/99) |
@@ -37,14 +39,14 @@ Si falta una condición global, dejar pendiente el inicio definitivo. Si falta u
 | Fuente | Alcance acreditado |
 | --- | --- |
 | MVP-10, #106 cerrado | Evidencia automatizada de pendiente, confirmado, rechazado y vencido. La pasada pública anterior observó apertura del sandbox, retorno, aprobación, rechazo y vencimiento sin pago. [Evidencia #106](https://github.com/Marilu-su/TakeAndGo/issues/106#issuecomment-7247220877) · [Contrato de checkout web](../contracts/MVP-10-checkout-web.md) |
-| MVP-12 y MVP-18, #109 y #115 abiertos | En la pasada pública del 28/11, el pedido #20 llegó a retiro QR, #21 fue rechazado con liberación, #22 venció sin pago y #24 se retiró manualmente. Las repeticiones conservaron stock y auditoría. El HTTP idempotente de repetición y el `403` de aislamiento cuentan con prueba local. Quedan los límites de cobertura de #115, incluido vencimiento con pago pendiente. [Evidencia #109](https://github.com/Marilu-su/TakeAndGo/issues/109#issuecomment-7247236422) · [Evidencia #115](https://github.com/Marilu-su/TakeAndGo/issues/115#issuecomment-7247247515) · [Registro MVP-18](MVP-13-casos-prueba.md#evidencia-de-integración-de-mvp-18--28112026) |
+| MVP-12 y MVP-18, #109 y #115 con evidencias publicadas | En la pasada pública anterior del 28/11, #20 llegó a retiro QR, #21 fue rechazado con liberación, #22 venció sin pago y #24 se retiró manualmente. Las repeticiones conservaron stock y auditoría. El HTTP idempotente de repetición y el `403` de aislamiento cuentan con prueba local. Los pedidos #25 a #28 y la observación adicional con pago pendiente están en el registro de MVP-20. [Evidencia #109](https://github.com/Marilu-su/TakeAndGo/issues/109#issuecomment-7247236422) · [Evidencia #115](https://github.com/Marilu-su/TakeAndGo/issues/115#issuecomment-7247247515) · [Registro MVP-18](MVP-13-casos-prueba.md#evidencia-de-integración-de-mvp-18--28112026) |
 | MVP-17, #110 | El equipo registró tres reentregas del mismo aviso aceptadas y sin movimientos adicionales. Es evidencia histórica para preparar CP-04. [Registro del webhook](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444) |
-| MVP-19, #116 abierto | Tres consultas satisfactorias en la web pública de SIS001: desayuno hasta $3.000, con café con leche y medialuna por $2.300. Productos inexistentes, con alternativas disponibles. Comida salada sin café hasta $3.000, con sándwich de miga por $2.500. El equipo contrastó precios y disponibilidad mediante lectura. Queda confirmar proveedor y SHA del candidato. [Evidencia #116](https://github.com/Marilu-su/TakeAndGo/issues/116#issuecomment-7247106335) |
+| MVP-19, #116 | Tres consultas satisfactorias en la web pública de SIS001: desayuno hasta $3.000, con café con leche y medialuna por $2.300. Productos inexistentes, con alternativas disponibles. Comida salada sin café hasta $3.000, con sándwich de miga por $2.500. El equipo contrastó precios y disponibilidad mediante lectura. El comportamiento es consistente con el respondedor LLM de Gemini de la versión desplegada. El modelo exacto quedó sin confirmar. [Evidencia #116](https://github.com/Marilu-su/TakeAndGo/issues/116#issuecomment-7247106335) |
 | INC-03 | El PR #149 eliminó la duplicación de «Cocina» y #115 registra la validación posterior en público. Durante el smoke del candidato, comprobar un enlace Cocina para el empleado y «Cocina y retiros» para el administrador de buffet, si participa. [PR #149](https://github.com/Marilu-su/TakeAndGo/pull/149) · [Validación pública](https://github.com/Marilu-su/TakeAndGo/issues/115#issuecomment-7247247515) |
 
-Estos resultados orientan el ensayo. Cada fila del candidato debe reflejar observaciones realizadas sobre sus propios SHA.
+La [pasada sobre versiones identificadas](MVP-13-casos-prueba.md#pasada-del-28112026-sobre-versiones-identificadas) registra la evidencia obtenida con los pedidos #25 a #28. Las referencias históricas siguen disponibles para interpretar los casos pendientes.
 
-## Secuencia del ensayo
+## Secuencia de referencia para verificaciones pendientes
 
 1. **Fijar la pasada.** Maca registra fecha, hora local, participantes, URLs, ambos SHA y saldo de partida. Planifica ventanas escalonadas para los casos que requieren entrega, con margen para la antelación, el pago y la preparación. Brenda revisa acceso, catálogo y una consulta de MenIA como cliente. Guarda recomendación, productos, precios y disponibilidad observada. Verifica que la consulta no cree pedidos.
 2. **Abrir la primera ventana con CP-01.** Crear el pedido con adicional y completar checkout y preparación. Antes de reservar, elegir una ventana ofrecida que permita pagar, preparar y retirar. Durante la espera de la habilitación, ejecutar CP-02 y CP-03 solo si pueden aislarse sus movimientos por pedido y se mantiene atención sobre la ventana de CP-01. Si comparten un saldo que no se puede atribuir, ejecutarlos uno por vez.
