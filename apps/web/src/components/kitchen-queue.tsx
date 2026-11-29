@@ -7,6 +7,8 @@ import { sessionRequest } from '@/lib/session';
 import { ResourceState } from '@/components/resource-state';
 import { formatPickupTime } from '@/lib/pickup-windows';
 
+const duplicatePickup = 'Pedido ya retirado. No entregar nuevamente.';
+
 type KitchenOrder = {
   id: string;
   orderNumber: number;
@@ -92,7 +94,7 @@ function StoreKitchenQueue({ storeId }: { storeId: string }) {
         return;
       }
       setCredentialInput('');
-      if (result.alreadyPickedUp) setPickupError('Pedido ya retirado. No entregar nuevamente.');
+      if (result.alreadyPickedUp) setPickupError(duplicatePickup);
       else setPickupMessage('Retiro confirmado.');
       refresh();
     } catch (cause) {
@@ -107,18 +109,52 @@ function StoreKitchenQueue({ storeId }: { storeId: string }) {
     }
   }
 
-  return <main className="page form-stack"><h1>Cocina y retiros</h1><p>Gestioná la preparación y confirmá la entrega de los pedidos.</p><button className="secondary" onClick={refresh}>Actualizar cola</button><ResourceState {...resource} retry={refresh} />
-    <form className="panel form-stack" onSubmit={confirmPickup}><h2>Confirmar retiro</h2><p>Escaneá el QR del cliente en este campo o ingresá su código manual de 12 caracteres.</p><label>QR o código de retiro<input autoComplete="off" required disabled={pickupBusy} value={credentialInput} onChange={event => { if (pickupRequest.current === null) setCredentialInput(event.target.value); }} /></label>{pickupError && <p role="alert" className="error">{pickupError}</p>}{pickupMessage && <p role="status" className="success">{pickupMessage}</p>}<button disabled={pickupBusy}>{pickupBusy ? 'Validando…' : 'Confirmar entrega'}</button></form>
-    {resource.data?.length === 0 && <p>No hay pedidos pendientes de preparación.</p>}
-    <div className="cards">{resource.data?.map(order => <article className="panel form-stack" key={order.id}>
-      <h2>Pedido {order.orderNumber}</h2>
-      <p>{order.status === 'CONFIRMED' ? 'Confirmado' : order.preparedAt ? 'Preparado' : 'En preparación'}</p>
-      {order.status === 'PREPARING' && order.preparedAt && <p>El retiro todavía no está habilitado.</p>}
-      {order.promisedFrom && <p>Inicio de la ventana prometida: {formatPickupTime(order.promisedFrom)}</p>}
-      <ul>{order.items.map((item, index) => <li key={`${item.productNameSnapshot}-${index}`}>{item.quantity} × {item.productNameSnapshot}{item.additions.length > 0 && ` — ${item.additions.map(addition => `${addition.quantity} × ${addition.additionNameSnapshot}`).join(', ')}`}</li>)}</ul>
-      {kitchenErrors[order.id] && <p role="alert" className="error">{kitchenErrors[order.id]}</p>}
-      {order.status === 'CONFIRMED' && <button disabled={pending.has(order.id)} onClick={() => void transition(order, 'start')}>{pending.has(order.id) ? 'Iniciando…' : 'Iniciar preparación'}</button>}
-      {order.status === 'PREPARING' && !order.preparedAt && <button disabled={pending.has(order.id)} onClick={() => void transition(order, 'finish')}>{pending.has(order.id) ? 'Finalizando…' : 'Finalizar preparación'}</button>}
-    </article>)}</div>
+  const queue = resource.data ?? [];
+  const groups = [
+    { key: 'confirmed', title: 'Confirmados', label: 'Confirmado', tone: 'neutral', orders: queue.filter(order => order.status === 'CONFIRMED') },
+    { key: 'in-progress', title: 'En preparación', label: 'En preparación', tone: 'pending', orders: queue.filter(order => order.status === 'PREPARING' && !order.preparedAt) },
+    { key: 'prepared', title: 'Preparados', label: 'Preparado', tone: 'success', orders: queue.filter(order => order.status === 'PREPARING' && order.preparedAt) },
+  ];
+
+  return <main className="page orders-page kitchen-page">
+    <header className="order-page-heading">
+      <div><h1>Cocina y retiros</h1><p>Gestioná la preparación y confirmá la entrega de los pedidos.</p></div>
+      <div className="actions"><a className="button secondary" href="#confirmar-retiro">Ir a retiros</a><button className="secondary" onClick={refresh}>Actualizar cola</button></div>
+    </header>
+    <ResourceState {...resource} retry={refresh} />
+    {resource.data?.length === 0 && <p className="empty-state">No hay pedidos pendientes de preparación.</p>}
+    {resource.data && <div className="kitchen-board">
+      {groups.map(group => <section key={group.key} className="kitchen-column" data-tone={group.tone} aria-labelledby={`kitchen-${group.key}`}>
+        <header className="order-card-top">
+          <h2 id={`kitchen-${group.key}`}>{group.title} <span className="kitchen-count">({group.orders.length})</span></h2>
+        </header>
+        {group.orders.length === 0 && <p className="kitchen-empty">Sin pedidos en este grupo.</p>}
+        {group.orders.map(order =>
+          <article className="panel form-stack kitchen-ticket" key={order.id}>
+            <header className="order-card-top"><h3>Pedido {order.orderNumber}</h3>
+            <p className="order-badge" data-tone={group.tone}>{group.label}</p></header>
+            {order.status === 'PREPARING' && order.preparedAt && <p className="kitchen-prepared-note">El retiro todavía no está habilitado.</p>}
+            {order.promisedFrom && <p className="kitchen-window">Inicio de la ventana prometida: {formatPickupTime(order.promisedFrom)}</p>}
+            <ul>{order.items.map((item, index) => <li key={`${item.productNameSnapshot}-${index}`}>{item.quantity} × {item.productNameSnapshot}{item.additions.length > 0 && ` — ${item.additions.map(addition => `${addition.quantity} × ${addition.additionNameSnapshot}`).join(', ')}`}</li>)}</ul>
+            {kitchenErrors[order.id] && <p role="alert" className="error">{kitchenErrors[order.id]}</p>}
+            {order.status === 'CONFIRMED' && <button className="secondary kitchen-action" disabled={pending.has(order.id)} onClick={() => void transition(order, 'start')}>{pending.has(order.id) ? 'Iniciando…' : 'Iniciar preparación'}</button>}
+            {order.status === 'PREPARING' && !order.preparedAt && <button className="secondary kitchen-action" disabled={pending.has(order.id)} onClick={() => void transition(order, 'finish')}>{pending.has(order.id) ? 'Finalizando…' : 'Finalizar preparación'}</button>}
+          </article>
+        )}
+      </section>)}
+    </div>}
+    <section id="confirmar-retiro" className="panel staff-pickup" aria-labelledby="staff-pickup-title">
+      <div className="staff-pickup-guide">
+        <div className="reader-icons" aria-hidden="true"><span className="reader-qr">▦</span><span className="reader-code">⌨</span></div>
+        <h2 id="staff-pickup-title">Confirmar retiro</h2>
+        <p>Escaneá el QR del cliente en este campo o ingresá su código manual de 12 caracteres.</p>
+      </div>
+      <form className="form-stack staff-pickup-form" onSubmit={confirmPickup}>
+        <label>QR o código de retiro<input autoComplete="off" required disabled={pickupBusy} value={credentialInput} onChange={event => { if (pickupRequest.current === null) setCredentialInput(event.target.value); }} /></label>
+        {pickupError && <p role="alert" className={pickupError === duplicatePickup ? 'warning staff-pickup-feedback' : 'error staff-pickup-feedback'}>{pickupError}</p>}
+        {pickupMessage && <p role="status" className="success staff-pickup-feedback">{pickupMessage}</p>}
+        <button disabled={pickupBusy}>{pickupBusy ? 'Validando…' : 'Confirmar entrega'}</button>
+      </form>
+    </section>
   </main>;
 }

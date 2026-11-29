@@ -24,18 +24,18 @@ export function OrderCheckout({
   orderStillReserved, error, onPay, onCheck,
 }: OrderCheckoutProps) {
   const statusClass = state === 'CONFIRMED' ? 'success' : state === 'REJECTED' ? 'error'
-    : state === 'EXPIRED' ? 'panel' : undefined;
+    : state === 'EXPIRED' || state === 'CANCELLED' ? 'warning' : 'info';
   return (
-    <div className="form-stack">
-      {state && <p role="status" className={statusClass}>{checkoutMessage(state)}</p>}
+    <div className="form-stack checkout-content">
+      {state && <p className={`checkout-status ${statusClass}`} role="status">{checkoutMessage(state)}</p>}
       {state === 'PENDING' && <p className="muted">
         {polling ? 'Consultamos el estado automáticamente.' : 'La consulta automática está pausada.'} No hagas otro pago.
       </p>}
       {state === 'EXPIRED' && orderStillReserved && <p className="muted">
         El estado del pedido todavía se está actualizando.
       </p>}
-      {secondsLeft !== null && <p>
-        Tiempo restante para pagar: <span role="timer" aria-live="off">{formatCheckoutTime(secondsLeft)}</span>.
+      {secondsLeft !== null && <p className="checkout-timer">
+        <span>Tiempo restante para pagar</span><span role="timer" aria-live="off">{formatCheckoutTime(secondsLeft)}</span>
       </p>}
       {secondsLeft === 0 && <p role="status">
         {error
@@ -43,9 +43,9 @@ export function OrderCheckout({
             : 'El plazo llegó a cero. El resultado queda pendiente de verificar.'
           : 'El plazo llegó a cero. Estamos verificando el estado con la API.'}
       </p>}
-      {error && <p role="alert" className="error">{error}</p>}
-      <div className="actions">
-        {(canPay || starting) && <button type="button" disabled={disabled || starting} aria-busy={starting} onClick={onPay}>
+      {error && <p role="alert" className="error checkout-technical-error">{error}</p>}
+      <div className="checkout-actions">
+        {(canPay || starting) && <button className="checkout-pay" type="button" disabled={disabled || starting} aria-busy={starting} onClick={onPay}>
           {starting ? 'Iniciando pago...' : 'Pagar con Mercado Pago'}
         </button>}
         {(canCheck || checking) && <button type="button" className="secondary" disabled={disabled || checking} onClick={onCheck}>

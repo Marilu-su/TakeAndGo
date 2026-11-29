@@ -15,13 +15,59 @@ import { ResourceState } from './resource-state';
 import { formatPickupDateTime, orderPickupSummary } from '@/lib/pickup-windows';
 import QRCode from 'react-qr-code';
 const date = (value: string) => new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+const orderSteps = ['RESERVED', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'COMPLETED'] as const;
+const orderNotes: Record<string, string> = {
+  RESERVED: 'Pagá dentro del plazo de la reserva para confirmar tu pedido.',
+  CONFIRMED: 'El buffet recibió tu pedido para prepararlo.',
+  PREPARING: 'El buffet está preparando tu pedido.',
+  READY_FOR_PICKUP: 'Tu pedido está listo para retirar.',
+  COMPLETED: 'El buffet registró la entrega de tu pedido.',
+  CANCELLED: 'Esta reserva ya no está activa.',
+  EXPIRED: 'El plazo de esta reserva terminó.',
+};
+
+function orderTone(status: string) {
+  if (status === 'COMPLETED' || status === 'READY_FOR_PICKUP' || status === 'CONFIRMED') return 'success';
+  if (status === 'CANCELLED' || status === 'EXPIRED') return 'ended';
+  if (status === 'RESERVED' || status === 'PREPARING') return 'pending';
+  return 'neutral';
+}
+
+function OrderProgress({ status, ended }: { status: string; ended: boolean }) {
+  const current = orderSteps.findIndex(step => step === status);
+  return <section className="panel form-stack" aria-labelledby="order-progress-title">
+    <h2 id="order-progress-title">Estado del pedido</h2>
+    {!ended && current >= 0 && <ol className="order-progress">
+      {orderSteps.map((step, index) => <li key={step}
+        data-stage={index < current ? 'done' : index === current ? 'current' : 'next'}
+        aria-current={index === current ? 'step' : undefined}>
+        <span className="order-progress-marker" aria-hidden="true">{index < current ? '✓' : index + 1}</span>
+        <span>{orderStatus[step]}</span>
+      </li>)}
+    </ol>}
+    {ended
+      ? <p className="warning">{current >= 0 ? 'El estado del pedido se está conciliando con el resultado del pago.' : orderNotes[status]}</p>
+      : orderNotes[status] && <p className="info">{orderNotes[status]}</p>}
+  </section>;
+}
+
 export function OrdersList() {
   const resource = useResource<Order[]>('/api/v1/orders');
-  return <main className="page"><h1>Mis pedidos</h1><div className="actions"><Link href="/buffets">Explorar buffets</Link><button className="secondary" disabled={resource.loading} onClick={resource.reload}>Actualizar pedidos</button></div><ResourceState {...resource} retry={resource.reload} />
-    {resource.data?.length === 0 && <section className="panel"><h2>Todavía no hiciste pedidos</h2><p>Elegí un buffet y agregá productos a tu carrito.</p></section>}
-    <div className="cards">{resource.data?.map(order => <article key={order.id} className="panel form-stack"><h2>Pedido #{order.orderNumber}</h2><p>{date(order.createdAt)}</p><p>{orderStatus[order.status] || order.status}</p><p className="price">{money(order.totalCents)}</p><Link className="button" href={`/pedidos/${encodeURIComponent(order.id)}`}>Ver detalle</Link></article>)}</div>
+  return <main className="page orders-page">
+    <header className="order-page-heading">
+      <div><h1>Mis pedidos</h1><p>Consultá el estado y el detalle de tus pedidos.</p></div>
+      <div className="actions"><Link className="button secondary" href="/buffets">Explorar buffets</Link><button className="secondary" disabled={resource.loading} onClick={resource.reload}>Actualizar pedidos</button></div>
+    </header>
+    <ResourceState {...resource} retry={resource.reload} />
+    {resource.data?.length === 0 && <section className="panel form-stack empty-state"><h2>Todavía no hiciste pedidos</h2><p>Elegí un buffet y agregá productos a tu carrito.</p></section>}
+    <div className="cards orders-grid">{resource.data?.map(order => <article key={order.id} className="panel form-stack order-list-card">
+      <div className="order-card-top"><h2>Pedido #{order.orderNumber}</h2><span className="order-badge" data-tone={orderTone(order.status)}>{orderStatus[order.status] || order.status}</span></div>
+      <time dateTime={order.createdAt}>{date(order.createdAt)}</time>
+      <div className="order-card-footer"><p className="price">{money(order.totalCents)}</p><Link className="button" href={`/pedidos/${encodeURIComponent(order.id)}`}>Ver detalle</Link></div>
+    </article>)}</div>
   </main>;
 }
+
 type OrderAction = 'checkout' | 'check-payment' | 'confirm-cancel' | 'cancel' | 'pickup';
 
 type OrderDetailProps = { id: string; returnedFromCheckout: boolean };
@@ -203,26 +249,52 @@ function OrderDetailForId({ id, returnedFromCheckout }: OrderDetailProps) {
     }
   }
   const pickupSummary = order && orderPickupSummary(order);
-  return <main className="page"><Link href="/pedidos">← Mis pedidos</Link><h1>Detalle del pedido</h1><button className="secondary" disabled={action !== null || resource.loading} onClick={resource.reload}>Actualizar estado</button><ResourceState {...resource} retry={resource.reload} />
-    {error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}
-    {order && <section className="panel form-stack"><h2>Pedido #{order.orderNumber}</h2><p role="status">Estado: {orderStatus[order.status] || order.status}</p><p>Creado: {date(order.createdAt)}</p>
-      {deadline && <p>Tiempo para pagar hasta: {formatPickupDateTime(deadline)} (hora de Buenos Aires). La API confirma su estado al actualizar.</p>}
-      {pickupSummary && <div>
-        <p>{presentation?.historicalPickup ? 'Ventana de retiro original' : 'Ventana de retiro'}: {pickupSummary.window} (hora de Buenos Aires).</p>
-        {pickupSummary.tolerance && <p>{presentation?.historicalPickup ? 'Tolerancia original' : 'Tolerancia'} hasta las {pickupSummary.tolerance}.</p>}
-      </div>}
-      {order.items.map((item, index) => <article className="panel" key={index}><h3>{item.quantity} × {item.productNameSnapshot}</h3>{item.additions.map((a, i) => <p key={i}>+ {a.additionNameSnapshot}</p>)}<p>{money(item.subtotalCents)}</p></article>)}
-      <p className="price">Total: {money(order.totalCents)}</p>
-      <OrderCheckout disabled={busy} starting={action === 'checkout'} checking={action === 'check-payment'}
+  return <main className="page orders-page">
+    <Link className="back-link" href="/pedidos">← Mis pedidos</Link>
+    <header className="order-page-heading">
+      <div>
+        <h1>{order ? `Pedido #${order.orderNumber}` : 'Detalle del pedido'}</h1>
+        {order && <p>Creado: <time dateTime={order.createdAt}>{date(order.createdAt)}</time></p>}
+      </div>
+      <button className="secondary" disabled={action !== null || resource.loading} onClick={resource.reload}>Actualizar estado</button>
+    </header>
+    <ResourceState {...resource} retry={resource.reload} />
+    {error && <p role="alert" className="error">{error}</p>}
+    {message && <p role="status" className="success">{message}</p>}
+    {order && <div className="order-detail-grid">
+      <div className="order-detail-main">
+        <div className="order-current"><p role="status" className="order-badge" data-tone={orderTone(order.status)}>Estado: {orderStatus[order.status] || order.status}</p></div>
+        <OrderProgress status={order.status} ended={!!presentation?.historicalPickup} />
+        {pickupSummary && <section className="panel form-stack pickup-information">
+          <h2>Información de retiro</h2>
+          <p>{presentation?.historicalPickup ? 'Ventana de retiro original' : 'Ventana de retiro'}: {pickupSummary.window} (hora de Buenos Aires).</p>
+          {pickupSummary.tolerance && <p>{presentation?.historicalPickup ? 'Tolerancia original' : 'Tolerancia'} hasta las {pickupSummary.tolerance}.</p>}
+        </section>}
+        {order.status === 'READY_FOR_PICKUP' && <section className="panel form-stack pickup-credential"><h2>Retirá tu pedido</h2><p>Mostrá el QR al personal o generá un código manual.</p><div className="actions"><button disabled={busy} onClick={() => void issuePickup('QR')}>Generar QR</button><button className="secondary" disabled={busy} onClick={() => void issuePickup('MANUAL')}>Generar código manual</button></div>{pickup?.type === 'QR' && <div className="form-stack"><div className="pickup-qr" aria-label="Código QR de retiro"><QRCode value={JSON.stringify({ orderId: id, token: pickup.token })} size={208} /></div><p>Vence: {date(pickup.expiresAt)}. Generá otro si vence.</p></div>}{pickup?.type === 'MANUAL' && <p className="pickup-manual" aria-label="Código manual de retiro">{pickup.code}</p>}</section>}
+      </div>
+      <div className="order-detail-side">
+        <section className="panel form-stack order-summary">
+          <h2>Resumen del pedido</h2>
+          <ul>{order.items.map((item, index) => <li className="order-item" key={index}>
+            <div><h3>{item.quantity} × {item.productNameSnapshot}</h3>{item.additions.map((a, i) => <p key={i}>+ {a.additionNameSnapshot}</p>)}</div>
+            <p>{money(item.subtotalCents)}</p>
+          </li>)}</ul>
+          <p className="price order-total">Total: {money(order.totalCents)}</p>
+        </section>
+        <section className="panel form-stack order-payment">
+          <h2>Pago</h2>
+          {deadline && <p className="muted">Tiempo para pagar hasta: {formatPickupDateTime(deadline)} (hora de Buenos Aires). La API confirma su estado al actualizar.</p>}
+          <OrderCheckout disabled={busy} starting={action === 'checkout'} checking={action === 'check-payment'}
         canPay={!!presentation?.canPay && startError?.retry !== false && checkoutError?.retry !== false}
         canCheck={!!presentation?.canCheck && checkoutError?.retry !== false} polling={verifyPayment && !checkoutError}
         secondsLeft={secondsLeft}
         state={presentation?.state} orderStillReserved={order.status === 'RESERVED'}
         catalogHref={presentation?.canReturnToCatalog ? `/buffets/${encodeURIComponent(order.storeId)}/catalogo` : undefined}
         error={checkoutError?.message ?? startError?.message ?? ''} onPay={pay} onCheck={checkPayment} />
-      {order.status === 'READY_FOR_PICKUP' && <section className="panel form-stack"><h2>Retirá tu pedido</h2><p>Mostrá el QR al personal o generá un código manual.</p><div className="actions"><button disabled={busy} onClick={() => void issuePickup('QR')}>Generar QR</button><button className="secondary" disabled={busy} onClick={() => void issuePickup('MANUAL')}>Generar código manual</button></div>{pickup?.type === 'QR' && <div className="form-stack"><div className="bg-white p-4" aria-label="Código QR de retiro"><QRCode value={JSON.stringify({ orderId: id, token: pickup.token })} size={208} /></div><p>Vence: {date(pickup.expiresAt)}. Generá otro si vence.</p></div>}{pickup?.type === 'MANUAL' && <p className="price" aria-label="Código manual de retiro">{pickup.code}</p>}</section>}
-      {presentation?.canCancel && <button className="secondary" disabled={busy} onClick={() => changeAction('confirm-cancel')}>Cancelar reserva</button>}
-      {(action === 'confirm-cancel' || action === 'cancel') && (presentation?.canCancel || action === 'confirm-cancel') && <div role="alertdialog" aria-label="Confirmar cancelación" className="form-stack"><p>¿Cancelar esta reserva y liberar su stock?</p><div className="actions"><button disabled={action === 'cancel' || unavailable || !presentation?.canCancel} onClick={cancel}>Confirmar cancelación</button><button className="secondary" disabled={action === 'cancel'} onClick={() => changeAction(null, 'confirm-cancel')}>Conservar pedido</button></div></div>}
-    </section>}
+          {presentation?.canCancel && <button className="secondary button-destructive" disabled={busy} onClick={() => changeAction('confirm-cancel')}>Cancelar reserva</button>}
+          {(action === 'confirm-cancel' || action === 'cancel') && (presentation?.canCancel || action === 'confirm-cancel') && <div role="alertdialog" aria-label="Confirmar cancelación" className="form-stack cancellation-box"><p>¿Cancelar esta reserva y liberar su stock?</p><div className="actions"><button className="button-destructive" disabled={action === 'cancel' || unavailable || !presentation?.canCancel} onClick={cancel}>Confirmar cancelación</button><button className="secondary" disabled={action === 'cancel'} onClick={() => changeAction(null, 'confirm-cancel')}>Conservar pedido</button></div></div>}
+        </section>
+      </div>
+    </div>}
   </main>;
 }
