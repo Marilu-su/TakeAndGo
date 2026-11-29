@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { AuthLayout } from '@/components/auth-layout';
 import { sessionRequest } from '@/lib/session';
 
 export default function NewOrganizationPage() {
@@ -25,11 +26,11 @@ export default function NewOrganizationPage() {
     }
   }
 
-  return <main className="auth-page"><form className="panel form-stack" onSubmit={create}>
+  return <AuthLayout><form className="tg-access form-stack" onSubmit={create}>
     <h1>Crear una organización</h1>
     <p>Al crearla, vas a quedar como su administrador y podrás crear buffets y habilitar a sus responsables.</p>
     <label>Nombre de la organización<input name="name" required maxLength={120} /></label>
     {error && <p role="alert" className="error">{error}</p>}
     <button disabled={busy}>{busy ? 'Creando…' : 'Crear organización y continuar'}</button>
-  </form></main>;
+  </form></AuthLayout>;
 }

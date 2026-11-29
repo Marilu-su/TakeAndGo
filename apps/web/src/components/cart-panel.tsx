@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import { useResource } from '@/lib/use-resource';
 import { formatPickupTime, orderRequestBody, pickupWindowsPath, resolvePickupSelection } from '@/lib/pickup-windows';
+import { BrandMark } from './brand-mark';
 import { ResourceState } from './resource-state';
 export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; change: (lines: CartLine[]) => void; storeId: string }) {
   const [review, setReview] = useState(false);
@@ -50,18 +51,18 @@ export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; chang
       setBusy(false);
     }
   }
-  return <section className="panel form-stack" aria-label="Carrito de compras"><h2>{review ? 'Resumen del pedido' : 'Tu carrito'}</h2>
-    {!lines.length && <p>Agregá productos del catálogo para comenzar.</p>}
-    {lines.map(line => <article key={lineKey(line)} className="panel form-stack"><h3>{line.name}</h3>{line.additions.length > 0 && <p>{line.additions.map(a => a.name).join(', ')}</p>}<p>{money((line.priceCents + line.additions.reduce((sum, a) => sum + a.priceCents, 0)) * line.quantity)}</p><label>Cantidad de {line.name}<input disabled={busy} type="number" min={1} max={2147483647} step={1} value={line.quantity} onChange={e => { const quantity = Number(e.target.value); if (Number.isSafeInteger(quantity) && quantity > 0) { setReview(false); change(lines.map(current => lineKey(current) === lineKey(line) ? { ...current, quantity } : current)); } }} /></label><button disabled={busy} className="secondary" onClick={() => { setReview(false); change(lines.filter(current => lineKey(current) !== lineKey(line))); }}>Quitar {line.name}</button></article>)}
+  return <section id="carrito" className="panel form-stack cart-panel" aria-label="Carrito de compras" tabIndex={-1}><header className="cart-heading"><BrandMark /><h2>{review ? 'Resumen del pedido' : 'Tu carrito'}</h2></header>
+    {!lines.length && <p className="empty-state">Agregá productos del catálogo para comenzar.</p>}
+    {lines.map(line => <article key={lineKey(line)} className="cart-line"><h3>{line.name}</h3>{line.additions.length > 0 && <p>{line.additions.map(a => a.name).join(', ')}</p>}<p>{money((line.priceCents + line.additions.reduce((sum, a) => sum + a.priceCents, 0)) * line.quantity)}</p><label>Cantidad de {line.name}<input disabled={busy} type="number" min={1} max={2147483647} step={1} value={line.quantity} onChange={e => { const quantity = Number(e.target.value); if (Number.isSafeInteger(quantity) && quantity > 0) { setReview(false); change(lines.map(current => lineKey(current) === lineKey(line) ? { ...current, quantity } : current)); } }} /></label><button disabled={busy} className="secondary button-destructive" onClick={() => { setReview(false); change(lines.filter(current => lineKey(current) !== lineKey(line))); }}>Quitar {line.name}</button></article>)}
     {error && <p role="alert" className="error">{error}</p>}
     {lines.length > 0 && <>
-      <p className="price">Total estimado: {money(cartTotal(lines))}</p>
+      <p className="price cart-total">Total estimado: {money(cartTotal(lines))}</p>
       <p className="muted">La API validará disponibilidad y calculará el precio definitivo al crear el pedido.</p>
       <button disabled={busy} className="secondary" onClick={() => {
         if (!review) resource.reload();
         setReview(!review);
       }}>{review ? 'Volver al carrito' : 'Revisar pedido'}</button>
-      {review && <div className="form-stack">
+      {review && <div className="form-stack cart-review">
         <ResourceState {...resource} retry={resource.reload} />
         {availability?.requiresPickupWindow && (
           availability.windows.length ? <>
@@ -73,9 +74,9 @@ export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; chang
                 </option>)}
               </select>
             </label>
-            {selectedWindow && <p>Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.</p>}
+            {selectedWindow && <p className="info">Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.</p>}
           </> : <>
-            <p role="status">No hay ventanas de retiro disponibles para hoy.</p>
+            <p role="status" className="warning">No hay ventanas de retiro disponibles para hoy.</p>
             <button className="secondary" onClick={resource.reload}>Actualizar horarios</button>
           </>
         )}
