@@ -207,7 +207,7 @@ Al reutilizar el código en el formulario, la web mostró «Pedido no encontrado
 | INC-04 | Cocina informa que el pedido está preparado. El cliente sigue viendo «En preparación» hasta la ventana. | Comportamiento conforme al contrato. Evaluar mejora de UX. |
 | INC-05 | La cola mostró pedidos confirmados históricos, algunos con ventanas vencidas y uno sin ventana. El equipo los dejó intactos. | Revisar con cocina el alcance de MVP y las reglas de no retiro. |
 
-### Criterios de cierre pendientes
+### Criterios de cierre pendientes al finalizar la pasada de MVP-18
 
 - **MVP-10.** La pasada respalda apertura de sandbox, retorno, aprobación, rechazo y vencimiento sin pago. Revisar la evidencia simulada de los cuatro estados con #106. El estado pendiente con pago iniciado y los controles interactivos que lista el contrato quedaron fuera de esta pasada. [Matriz de MVP-10](../contracts/MVP-10-checkout-web.md#matriz-de-aceptación-de-106) · [#106](https://github.com/Marilu-su/TakeAndGo/issues/106)
 - **MVP-12.** Se observaron QR y manual en pedidos distintos y consumo único. Queda acordar la interpretación de CA-03 y comprobar en público el aislamiento con staff de otro buffet real. La respuesta HTTP de los reintentos se conserva como evidencia local. [#109](https://github.com/Marilu-su/TakeAndGo/issues/109)
@@ -216,16 +216,29 @@ Al reutilizar el código en el formulario, la web mostró «Pedido no encontrado
 
 ## Registro para MVP-20
 
-Completar una fila por caso y por ejecución. Estados permitidos: aprobado, fallido, bloqueado o no ejecutado.
+### Pasada del 28/11/2026 sobre versiones identificadas
 
-| Caso | Fecha y hora con zona | Entorno y URL | SHA | Resultado esperado | Resultado obtenido | Estado | Evidencia | Incidencia |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CP-01 | — | — | — | Compra nueva hasta `COMPLETED` | — | No ejecutado | — | — |
-| CP-02 | — | — | — | Rechazo, cancelación y liberación única | — | No ejecutado | — | — |
-| CP-03 | — | — | — | Expiración, checkout bloqueado y liberación única | — | No ejecutado | — | — |
-| CP-04 | — | — | — | Aviso duplicado sin efectos adicionales | — | No ejecutado | — | — |
-| CP-05 | — | — | — | HTTP `200` con `alreadyPickedUp: true`, alerta y sin segundo consumo ni cambios de auditoría | — | No ejecutado | — | — |
-| CP-06 | — | — | — | Staff ajeno rechazado | — | No ejecutado | — | — |
-| CP-07 | — | — | — | Retiro manual único, búsqueda posterior `404` y confirmación directa repetida idempotente | — | No ejecutado | — | — |
+Entorno público de SIS001 con Mercado Pago sandbox. Horas en ART (UTC−03:00). El par web/API y el health de las 20:22:20 constan en el [procedimiento de MVP-20](MVP-20-ensayo-publico.md#versiones-e-identificación-de-la-pasada). La identificación corresponde a las verificaciones informadas durante la sesión. Falta evidencia de una reconfirmación de ambos SHA después de todo el ensayo.
+
+| Caso | Estado de la pasada | Resultado y alcance de la evidencia |
+| --- | --- | --- |
+| CP-01 | Parcial | Compra nueva con adicional, pago aprobado y traslado a `COMPLETED` por retiro manual en #25. El QR de #20 corresponde a la [pasada anterior](#cp-01--compra-exitosa-y-retiro-qr). Falta el recorrido con QR en el par identificado. |
+| CP-02 | Aprobado funcionalmente en segundo intento | #26 no produjo un rechazo confirmado. En #27 se observaron `REJECTED`, `CANCELLED` y liberación única. |
+| CP-03 | Vencimiento y liberación confirmados, evidencia de interfaz parcial | #28 venció sin pago. La interfaz llegó a cero y bloqueó el inicio del pago. El estado final se verificó en Neon, con captura final de pantalla pendiente. #26 aporta evidencia adicional con pago iniciado y pendiente. |
+| CP-04 | Histórico, no reejecutado | Reentregas del webhook sin efectos adicionales registradas en MVP-17. Sin ejecución sobre el par de esta pasada. [Evidencia histórica](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444) |
+| CP-05 | Evidencia previa, no reejecutado por QR | Advertencia y consumo único en la pasada pública de #20. HTTP idempotente respaldado por pruebas locales. Falta ejecutar el QR repetido sobre el par identificado y acordar CA-03. [Pasada anterior](#cp-05--reutilización-del-qr) |
+| CP-06 | Aprobado localmente, bloqueado en público | HTTP `403` en integración aislada. Falta staff autorizado de otro buffet real. [Evidencia y bloqueo](#cp-06--aislamiento-entre-buffets) |
+| CP-07 | Aprobado funcionalmente | #25 completó el retiro manual con consumo único y la interfaz rechazó la reutilización. Los códigos HTTP y el reintento directo idempotente quedaron sin captura en esta pasada. |
+
+#### Observaciones por pedido
+
+- **#25 · `2b25bdd1`.** Café con leche, Leche de almendras y Medialuna, por 280000 centavos. Pago `APPROVED`. Preparación finalizada a las 20:28:04 y retiro a las 20:45:36. Estado `COMPLETED`, método `MANUAL` y responsable registrado. Un `ORDER_RESERVED` de −1 y un `ORDER_FULFILLED` de 1. La interfaz rechazó la reutilización del código.
+- **#26 · `3a3b76ac`.** Total de 280000 centavos. Mercado Pago mostró un error genérico. Se observó pago `PENDING` sin identificador del proveedor y pedido `EXPIRED`. Vencimiento previsto 20:35:09, procesado a las 20:35:21. Una reserva y una liberación. El intento de CP-02 fue insatisfactorio y la causa del error sigue sin determinar.
+- **#27 · `846632da`.** Total de 280000 centavos. La operación `191130377109` coincidió con el identificador de proveedor persistido. Pago `REJECTED` y pedido `CANCELLED`, con un `ORDER_RESERVED` de −1 y un `ORDER_CANCELLED` de +1.
+- **#28 · `1e003bf8`.** Total de 280000 centavos, sin pago iniciado. Vencimiento previsto 20:47:28, procesado a las 20:47:51. La UI bloqueó pagar al llegar a cero. Neon confirmó `EXPIRED`, con una reserva y una liberación. La pantalla final de vencimiento quedó sin captura.
+
+**Conciliación de Café con leche.** Saldo inicial de 18 disponibles y 3 reservados. Saldo final de 17 disponibles y 3 reservados. La diferencia corresponde al consumo de #25. No se observaron movimientos duplicados.
+
+Conservar esta pasada y agregar futuras ejecuciones a este registro con fecha, entorno, par de SHA, resultado, evidencia e incidencia.
 
 **Fuentes de reglas y alcance.** [Master](../reference/v2/TAKEANDGO_MASTER_V2_0.md) · [TDD-0005](../reference/v2/tdds/TDD-0005_INVENTARIO_RESERVAS_Y_MOVIMIENTOS.md) · [TDD-0007](../reference/v2/tdds/TDD-0007_PEDIDOS_VENTANAS_PAGO_Y_REEMBOLSO.md) · [TDD-0009](../reference/v2/tdds/TDD-0009_COCINA_Y_VENTA_PRESENCIAL.md) · [TDD-0010](../reference/v2/tdds/TDD-0010_RETIRO_QR_Y_FALLBACK_MANUAL.md) · [#52](https://github.com/Marilu-su/TakeAndGo/issues/52) · [#57](https://github.com/Marilu-su/TakeAndGo/issues/57) · [#104](https://github.com/Marilu-su/TakeAndGo/issues/104) · [#106](https://github.com/Marilu-su/TakeAndGo/issues/106) · [#107](https://github.com/Marilu-su/TakeAndGo/issues/107) · [#109](https://github.com/Marilu-su/TakeAndGo/issues/109) · [#115](https://github.com/Marilu-su/TakeAndGo/issues/115).
