@@ -218,7 +218,7 @@ Al reutilizar el código en el formulario, la web mostró «Pedido no encontrado
 
 ### Pasada del 28/11/2026 sobre versiones identificadas
 
-Entorno público de SIS001 con Mercado Pago sandbox. Horas en ART (UTC−03:00). El par web/API y el health de las 20:22:20 constan en el [procedimiento de MVP-20](MVP-20-ensayo-publico.md#versiones-e-identificación-de-la-pasada). La identificación corresponde a las verificaciones informadas durante la sesión. Falta evidencia de una reconfirmación de ambos SHA después de todo el ensayo.
+Entorno público de SIS001 con Mercado Pago sandbox. Horas en ART (UTC−03:00). El par web/API y el health de las 20:22:20 constan en el [procedimiento de MVP-20](MVP-20-ensayo-publico.md#versiones-de-la-pasada-del-2811). La identificación corresponde a las verificaciones informadas durante la sesión. Falta evidencia de una reconfirmación de ambos SHA después de todo el ensayo.
 
 | Caso | Estado de la pasada | Resultado y alcance de la evidencia |
 | --- | --- | --- |
@@ -227,7 +227,7 @@ Entorno público de SIS001 con Mercado Pago sandbox. Horas en ART (UTC−03:00).
 | CP-03 | Vencimiento y liberación confirmados, evidencia de interfaz parcial | #28 venció sin pago. La interfaz llegó a cero y bloqueó el inicio del pago. El estado final se verificó en Neon, con captura final de pantalla pendiente. #26 aporta evidencia adicional con pago iniciado y pendiente. |
 | CP-04 | Histórico, no reejecutado | Reentregas del webhook sin efectos adicionales registradas en MVP-17. Sin ejecución sobre el par de esta pasada. [Evidencia histórica](https://github.com/Marilu-su/TakeAndGo/issues/110#issuecomment-7241396444) |
 | CP-05 | Evidencia previa, no reejecutado por QR | Advertencia y consumo único en la pasada pública de #20. HTTP idempotente respaldado por pruebas locales. Falta ejecutar el QR repetido sobre el par identificado y acordar CA-03. [Pasada anterior](#cp-05--reutilización-del-qr) |
-| CP-06 | Aprobado localmente, bloqueado en público | HTTP `403` en integración aislada. Falta staff autorizado de otro buffet real. [Evidencia y bloqueo](#cp-06--aislamiento-entre-buffets) |
+| CP-06 | Cubierto en integración local, sin ejecución pública en esta pasada | HTTP `403` en integración aislada. La [matriz consolidada](#matriz-consolidada-al-29112026) incorpora el resultado público del 29/11. |
 | CP-07 | Aprobado funcionalmente | #25 completó el retiro manual con consumo único y la interfaz rechazó la reutilización. Los códigos HTTP y el reintento directo idempotente quedaron sin captura en esta pasada. |
 
 #### Observaciones por pedido
@@ -238,6 +238,32 @@ Entorno público de SIS001 con Mercado Pago sandbox. Horas en ART (UTC−03:00).
 - **#28 · `1e003bf8`.** Total de 280000 centavos, sin pago iniciado. Vencimiento previsto 20:47:28, procesado a las 20:47:51. La UI bloqueó pagar al llegar a cero. Neon confirmó `EXPIRED`, con una reserva y una liberación. La pantalla final de vencimiento quedó sin captura.
 
 **Conciliación de Café con leche.** Saldo inicial de 18 disponibles y 3 reservados. Saldo final de 17 disponibles y 3 reservados. La diferencia corresponde al consumo de #25. No se observaron movimientos duplicados.
+
+### Preparación pública del 29/11/2026
+
+- SIS001 recibió reposiciones desde **Administración → Stock → Registrar reposición**. Café con leche pasó de 18 a 20 disponibles (3 reservados), Medialuna de 2 a 20 (0 reservadas) y Sándwich de miga de 1 a 20 (0 reservados). Una lectura de Neon confirmó movimientos `RESTOCK` con fecha, motivo y actor. Registrar nuevamente los saldos al iniciar el ensayo. [Evidencia #100](https://github.com/Marilu-su/TakeAndGo/issues/100#issuecomment-7259044147)
+- Desde `ORGANIZATION_ADMIN` se creó Económicas (`ABC123`, `PENDING_SETUP`) y se verificaron las asignaciones `STORE_ADMIN` y luego `STORE_EMPLOYEE`. El empleado accedió a su propia Cocina sin pedidos de SIS001 ni selector de otro buffet. La consulta autenticada a la cola de SIS001 devolvió `403` en producción. El ámbito se corroboró por lectura en Neon. [Evidencia #109](https://github.com/Marilu-su/TakeAndGo/issues/109#issuecomment-7258903778)
+
+### Pedido #29 sobre el candidato del 29/11
+
+- SIS001, pedido `e7413787-38ed-4a98-afd0-c20782e01581`. Café con leche, adicional de leche de almendras y medialuna por $2.800. Mercado Pago sandbox aprobó el pago con identificador del proveedor registrado. La confirmación del pedido se verificó en Neon.
+- El staff de SIS001 inició y finalizó la preparación. La finalización quedó registrada a las 14:00:47. El retiro se habilitó al abrir la ventana de 14:13–14:18, hora argentina. Se generó el QR y quedó sin usar por falta de lector. El staff autorizado confirmó el retiro `MANUAL` a las 14:15:59. El pedido quedó `COMPLETED` con responsable registrado. La interfaz rechazó la reutilización del código manual.
+- El empleado de ABC123 obtuvo HTTP `403` al consultar la cola de SIS001 y al intentar iniciar y finalizar la preparación de #29. Las lecturas posteriores de Neon confirmaron que los rechazos de preparación conservaron el estado y los movimientos del pedido. En el intento de retiro manual desde ABC123 se observó «Pedido no encontrado o no disponible». Quedó sin captura el HTTP del intento y no se ejecutó una confirmación directa de retiro con staff ajeno.
+- La lectura final de Neon mostró dos `ORDER_RESERVED` y dos `ORDER_FULFILLED`, sin consumo duplicado. Disponible/reservado al cierre: Café con leche 19/3, Medialuna 19/0 y Sándwich de miga 20/0.
+
+### Matriz consolidada al 29/11/2026
+
+La columna de estado evalúa la cobertura del caso. El [par propuesto para defensa](MVP-20-ensayo-publico.md#candidato-propuesto-para-la-defensa) es posterior al ensayo del 28/11. La evidencia de ese ensayo conserva su par de origen.
+
+| Caso | Estado | Evidencia en el candidato e histórica | Límite o decisión pendiente |
+| --- | --- | --- | --- |
+| CP-01 · Compra exitosa | Recorrido principal cumplido en el candidato, variante QR pendiente | #29 completado por retiro manual con adicional, pago aprobado y consumo único. QR generado. El retiro por QR de #20 es público del 28/11. | Sin lector, quedó pendiente usar el QR en el candidato. Acordar si se acepta el recorrido manual junto con el QR histórico. |
+| CP-02 · Rechazo | Cumplido en evidencia pública histórica | #21 y #27 terminaron en rechazo, cancelación y liberación única el 28/11. | Sin ejecución en el candidato. Acordar si la evidencia histórica satisface este caso. |
+| CP-03 · Vencimiento | Cumplido sin pago en evidencia pública histórica | #22 y #28 vencieron y liberaron la reserva el 28/11. #26 aporta un pago local `PENDING` sin ID de proveedor. | Sin ejecución en el candidato. La variante con pago pendiente confirmado por el proveedor queda sin acreditar. |
+| CP-04 · Webhook duplicado | Cubierto históricamente y por simulación local | Reentrega registrada en #110 y pruebas automatizadas locales con proveedor simulado. | Sin reentrega en el candidato. Acordar si se acepta la cobertura existente. |
+| CP-05 · QR reutilizado | Parcial | #20 mostró advertencia y consumo único en público el 28/11. HTTP `200` con `alreadyPickedUp: true` acreditado localmente. | Sin reintento QR en el candidato. El equipo debe dejar explícito el acuerdo sobre CA-03. |
+| CP-06 · Aislamiento | Parcial en el candidato | Cola, inicio y fin de preparación rechazados con `403`. La UI rechazó el retiro manual ajeno. Neon corroboró la conservación del estado y los movimientos en preparación. | Falta el HTTP del intento de retiro ajeno y una confirmación directa de retiro con staff ajeno. El rechazo HTTP de retiro tiene cobertura automatizada local. |
+| CP-07 · Retiro manual | Cumplido funcionalmente en el candidato | #29 completó por retiro manual autorizado, con consumo único y rechazo de reutilización en la UI. #24 y #25 aportan evidencia pública histórica. | La confirmación directa idempotente conserva su alcance automatizado local. |
 
 Conservar esta pasada y agregar futuras ejecuciones a este registro con fecha, entorno, par de SHA, resultado, evidencia e incidencia.
 
