@@ -23,9 +23,9 @@ export function StoreStaffAdmin({ storeId }: { storeId: string }) {
     finally { setBusy(false); }
   }
 
-  return <form className="panel form-stack" onSubmit={assign}>
-    <h2>Personal de cocina y retiros</h2>
-    <p>La persona necesita una cuenta de Take&amp;Go. Al habilitarla, su rol de staff anterior se reemplaza.</p>
+  return <form className="panel form-stack workspace-card staff-admin" onSubmit={assign}>
+    <div className="order-card-top"><h2>Personal de cocina y retiros</h2><span className="order-badge" data-tone="pending">Rol de empleado</span></div>
+    <p className="warning">La persona necesita una cuenta de Take&amp;Go. Al habilitarla, su rol de staff anterior se reemplaza.</p>
     <label>Correo electrónico<input name="email" type="email" required autoComplete="email" /></label>
     {error && <p role="alert" className="error">{error}</p>}
     {message && <p role="status" className="success">{message}</p>}

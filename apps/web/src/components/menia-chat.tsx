@@ -15,9 +15,12 @@ export function MeniaChat({ storeId }: { storeId: string }) {
       <Link href={`/buffets/${encodeURIComponent(storeId)}/catalogo`}>← Volver al catálogo</Link>
       <Link href="/buffets">Cambiar buffet</Link>
     </nav>
-    <header className="form-stack"><div><p className="muted">Tu asistente en este buffet</p><h1>MenIA</h1></div>
-      {context && <div><h2>{context.storeName}</h2><p className="muted">Organización: {context.organizationId}</p></div>}
-      <p>Consultá por opciones disponibles del buffet. Esta conversación es temporal y no crea ni modifica pedidos.</p>
+    <header className={styles.hero}>
+      <div className={styles.heroIdentity}>
+        <span className={styles.meniaMark} aria-hidden="true">✦</span>
+        <div><h1>MenIA</h1><p>Tu asistente para elegir qué pedir.</p></div>
+      </div>
+      {context && <div className={styles.context}><h2>{context.storeName}</h2><p>Organización: {context.organizationId}</p></div>}
     </header>
     <ResourceState {...resource} retry={resource.reload} />
     {context && <MeniaConversation key={storeId} context={context} />}
@@ -69,7 +72,7 @@ export function MeniaConversation({ context, onSelectProduct }: { context: Menia
   }
   return <section className={`panel ${styles.chat}`} aria-label={`Conversación con MenIA en ${context.storeName}`}>
     <div role="log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions" className={styles.messages}>
-      {state.messages.length === 0 && <div className={styles.empty}><h2>¿Querés hacer una consulta?</h2><p>Escribí tu primer mensaje para comenzar. Esta conversación es temporal y corresponde solo a este buffet.</p></div>}
+      {state.messages.length === 0 && <div className={styles.empty}><span className={styles.meniaMark} aria-hidden="true">✦</span><h2>¿Querés hacer una consulta?</h2><p>Escribí tu primer mensaje para comenzar. La conversación es temporal, corresponde a este buffet y no modifica tus pedidos.</p></div>}
       {state.messages.map((message, index) => <article key={index} className={`${styles.bubble} ${message.role === 'user' ? styles.user : styles.assistant}`}>
         <p className={styles.speaker}>{message.role === 'user' ? 'Vos' : 'MenIA'}</p>
         <p>{message.text}</p>
@@ -83,12 +86,12 @@ export function MeniaConversation({ context, onSelectProduct }: { context: Menia
       </article>)}
       <div ref={bottom} />
     </div>
-    <p role="status" className="muted">{state.pending ? 'MenIA está respondiendo…' : state.messages.at(-1)?.role === 'assistant' ? 'Respuesta recibida' : ''}</p>
+    <p role="status" className={state.pending ? styles.typing : styles.chatStatus}>{state.pending ? 'MenIA está respondiendo…' : state.messages.at(-1)?.role === 'assistant' ? 'Respuesta recibida' : ''}</p>
     {state.error && <div role="alert" className="error form-stack"><p>{state.error}</p>
       {state.retryable && <button className="secondary" disabled={state.pending} onClick={() => void conversation.retry()}>Reintentar mensaje</button>}
       {state.forbidden && <Link href="/buffets">Volver a Mis buffets</Link>}
     </div>}
-    <form onSubmit={submit} className="form-stack" aria-busy={state.pending}>
+    <form onSubmit={submit} className={styles.messageForm} aria-busy={state.pending}>
       <label htmlFor="menia-message">Tu mensaje<textarea id="menia-message" rows={3} maxLength={MAX_MENIA_MESSAGE_LENGTH}
         value={draft} onChange={event => setDraft(event.target.value)} disabled={state.pending || state.forbidden}
         placeholder="Escribí tu consulta…" onKeyDown={event => {

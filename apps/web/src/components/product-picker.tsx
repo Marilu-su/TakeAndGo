@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { money, type Product } from '@/lib/types';
 import type { CartLine } from '@/lib/cart';
-function categoryArtwork(category: string) {
+export function categoryArtwork(category: string) {
   const name = category.toLocaleLowerCase('es');
   if (/café|cafeter|bebida|infusi/.test(name)) return { icon: '☕', tone: 'drink' };
   if (/pan|pastel|dulce|postre/.test(name)) return { icon: '🥐', tone: 'bakery' };
