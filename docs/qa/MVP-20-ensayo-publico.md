@@ -1,10 +1,19 @@
 # MVP-20 — Ensayo público y casos límite
 
-**Estado.** La pasada del 28/11/2026 obtuvo evidencia funcional sobre un par identificado. MVP-20 queda abierto por cobertura incompleta. Los resultados por caso, pedidos y conciliación de stock se mantienen en la [matriz única de MVP-13](MVP-13-casos-prueba.md#registro-para-mvp-20).
+**Estado al 29/11/2026.** El pedido #29 completó el flujo principal sobre el candidato mediante retiro manual. MVP-20 queda abierto para la decisión del equipo sobre la cobertura de los casos límite. MVP-04 queda abierto hasta vincular esa decisión al par servido y validar el guion, el diagrama cloud y las decisiones de IA aplicables. Los resultados se mantienen en la [matriz de MVP-13](MVP-13-casos-prueba.md#matriz-consolidada-al-29112026).
 
 Completar un pedido nuevo hasta RETIRADO (`COMPLETED` en la API) sin editar la base durante el recorrido. Ejecutar los casos límite en la combinación de API y web confirmada para MVP-04. Registrar cada resultado exclusivamente en la [matriz de MVP-13](MVP-13-casos-prueba.md#registro-para-mvp-20). La matriz contiene los pasos completos y la evidencia previa. [MVP-20 #114](https://github.com/Marilu-su/TakeAndGo/issues/114) · [MVP-04 #98](https://github.com/Marilu-su/TakeAndGo/issues/98)
 
-## Versiones e identificación de la pasada
+## Candidato propuesto para la defensa
+
+| Componente | SHA propuesto | Evidencia del 29/11 |
+| --- | --- | --- |
+| Web en Vercel | `a667b501bcc9420612fde203e258bce830279d54` | `develop`, merge del PR #152. Producción Ready, PR CI y despliegue exitosos. [PR CI](https://github.com/Marilu-su/TakeAndGo/actions/runs/46211820503) · [Despliegue](https://github.com/Marilu-su/TakeAndGo/actions/runs/46212445167) |
+| API en Render | `272e52cd3c82ab26a1ea2a81dac457fb5f2c4b4b` | SHA activo observado. Las diferencias con el SHA web se limitan a `apps/web`. [Evidencia #99](https://github.com/Marilu-su/TakeAndGo/issues/99#issuecomment-7259157531) |
+
+Ivo registra los SHA servidos, URLs y hora antes y después de la pasada, y valida el guion, el [diagrama cloud](../diagrams/cloud-architecture.md) y las entradas aplicables de [AI-DECISIONS.md](../../AI-DECISIONS.md). Los logs de Render muestran `/health` periódico con HTTP `200` y latencias de 111–115 ms. La lectura pública confirmó `database: "ok"`. El monitor externo y su evaluación del cuerpo siguen por confirmar. El ruleset de `main` y `develop` se observó deshabilitado y requiere un mantenedor con permisos administrativos. [Evidencia #99](https://github.com/Marilu-su/TakeAndGo/issues/99#issuecomment-7259157531) · [Ruleset](https://github.com/Marilu-su/TakeAndGo/rules/23904079)
+
+## Versiones de la pasada del 28/11
 
 | Componente | URL | Evidencia de identificación |
 | --- | --- | --- |
@@ -27,10 +36,11 @@ El 28/11 a las 20:22:20 ART, `/health` informó `status: "ok"` y `database: "ok"
 | Pendiente | Responsable propuesto y condición |
 | --- | --- |
 | Reconfirmación del par desplegado | Vercel y Render quedaron identificados durante la sesión. Ivo verifica ambos nuevamente al retomar el ensayo y registra el par al cierre. |
-| Staff de otro buffet | Ivo confirma una cuenta existente y autorizada en un segundo buffet real. Sin esa cuenta, CP-06 queda bloqueado. |
-| CA-03 de TDD-0010 | Maca y Lauti acuerdan con el equipo si la advertencia operativa con HTTP `200` y `alreadyPickedUp: true` satisface #109. Hasta entonces, CP-05 no acredita el cierre de ese criterio. |
-| Monitoreo efectivo | Ivo demuestra acceso a logs, intervalo y señal evaluada, incluido cómo se detecta un error de PostgreSQL con HTTP `200`. [MVP-03 #99](https://github.com/Marilu-su/TakeAndGo/issues/99) |
-| Protección de ramas | Ivo y el mantenedor verifican el ruleset efectivo y qué checks y aprobaciones exige. La auditoría anterior lo observó deshabilitado. Dejar constancia antes de acreditar el candidato de MVP-04. [Ruleset](https://github.com/Marilu-su/TakeAndGo/rules/23904079) |
+| CP-06 en público | Maca presenta los `403` de cola e inicio y fin de preparación de #29. El intento de retiro ajeno solo cuenta con el mensaje de UI. Pendientes el HTTP de ese intento y la confirmación directa ajena. |
+| CA-03 de TDD-0010 | Maca y Lauti documentan si la advertencia operativa con HTTP `200` y `alreadyPickedUp: true` satisface CA-03. El cierre de #109 no documenta el acuerdo. |
+| Webhook duplicado | Lauti e Ivo confirman un medio autorizado de reentrega y acceso a los registros para CP-04. |
+
+El monitor externo y la protección de ramas son pendientes de infraestructura. El flujo principal ya se completó por retiro manual. La falta de lector limitó la variante QR, y una comprobación adicional de retiro ajeno requeriría un pedido listo en un ensayo autorizado.
 
 Si falta una condición global, dejar pendiente el inicio definitivo. Si falta una condición de un caso, documentar el bloqueo y su responsable en la matriz. La evaluación de los casos restantes no acredita el cierre de #114 mientras falte un criterio obligatorio.
 
@@ -46,14 +56,11 @@ Si falta una condición global, dejar pendiente el inicio definitivo. Si falta u
 
 La [pasada sobre versiones identificadas](MVP-13-casos-prueba.md#pasada-del-28112026-sobre-versiones-identificadas) registra la evidencia obtenida con los pedidos #25 a #28. Las referencias históricas siguen disponibles para interpretar los casos pendientes.
 
-## Secuencia de referencia para verificaciones pendientes
+## Propuesta de aceptación del ensayo
 
-1. **Fijar la pasada.** Maca registra fecha, hora local, participantes, URLs, ambos SHA y saldo de partida. Planifica ventanas escalonadas para los casos que requieren entrega, con margen para la antelación, el pago y la preparación. Brenda revisa acceso, catálogo y una consulta de MenIA como cliente. Guarda recomendación, productos, precios y disponibilidad observada. Verifica que la consulta no cree pedidos.
-2. **Abrir la primera ventana con CP-01.** Crear el pedido con adicional y completar checkout y preparación. Antes de reservar, elegir una ventana ofrecida que permita pagar, preparar y retirar. Durante la espera de la habilitación, ejecutar CP-02 y CP-03 solo si pueden aislarse sus movimientos por pedido y se mantiene atención sobre la ventana de CP-01. Si comparten un saldo que no se puede atribuir, ejecutarlos uno por vez.
-3. **Completar QR y repetición.** Terminar CP-01 dentro de su ventana. Usar la siguiente ventana planificada para CP-05, con un pedido nuevo para ese caso y dos presentaciones de la misma credencial de ese pedido. Así se conserva el saldo y la auditoría de su primera entrega como referencia.
-4. **Separar la verificación del webhook.** Lauti e Ivo ejecutan CP-04 con un pedido nuevo y una forma autorizada de reentregar el aviso. Observar la primera confirmación por webhook antes de que la consulta web reconcilie el pago. Coordinar la entrega del pedido aprobado dentro de su ventana o dejarlo identificado según MVP-13.
-5. **Intercalar los controles de permisos y retiro manual.** En CP-06, comprobar permisos en cada estado antes de la acción del staff propio. Programar CP-07 en otra ventana o con margen dentro del mismo bloque, con un pedido distinto de los de QR y CP-06. Confirmar el manual y repetir su búsqueda.
-6. **Conciliar y cerrar la pasada.** Confirmar los SHA nuevamente, revisar tiempos, estados y movimientos por pedido, y registrar resultados y bloqueos en MVP-13. Usar la vía autorizada para cancelar reservas restantes o dejar que expiren.
+1. **Maca y Lauti** proponen acreditar el recorrido principal con [#29](MVP-13-casos-prueba.md#pedido-29-sobre-el-candidato-del-2911), incluido el retiro manual de CP-07. El QR se generó y quedó sin usar por falta de lector.
+2. **El equipo** decide si acepta para #114 la evidencia histórica de rechazo, vencimiento, webhook duplicado, retiro QR y reutilización QR, junto con el alcance parcial público y la cobertura local de CP-06. Maca y Lauti registran por separado la decisión sobre CA-03. Si se exige ejecución completa en el candidato, aplicar solo las comprobaciones faltantes de la matriz en una pasada autorizada.
+3. **Ivo** deja trazabilidad entre el ensayo y el par servido. Valida guion, diagrama cloud y decisiones de IA junto con la decisión de #114 para #98. Brenda confirma MenIA para la defensa. Registrar la conformidad antes de dar por cumplidos los criterios de cierre.
 
 ### Datos, resultados esperados y evidencia
 
@@ -77,14 +84,14 @@ La cola y la transición por ventana se verifican según el [contrato de cocina]
 - **Durante.** Etiquetar cada captura o extracto de lectura con pasada, caso e ID de pedido. Conservar tiempo, estado, actor o ámbito y movimientos por línea. Ocultar datos de pago, credenciales, cabeceras, QR, códigos y firmas. Vincular incidencias con el caso, impacto, responsable y evidencia.
 - **Después.** Reconfirmar el par servido y conciliar la UI con las respuestas y los movimientos observados. Registrar los resultados, incidencias y enlaces en MVP-13. Maca revisa la matriz con los responsables y vincula la decisión de cierre con #114 y #98.
 - **Si cambia un SHA.** Detener la pasada, conservar las evidencias con el par anterior y registrar el nuevo. Revisar el alcance del cambio y repetir el recorrido y los casos de cierre necesarios para acreditar el par definitivo. Conservar el historial en la misma matriz.
-- **Aprobación.** Con el candidato identificado y sus precondiciones acreditadas, exigir un pedido nuevo hasta `COMPLETED` sin editar la base, CP-01 a CP-06 con resultados conformes, y CP-07 documentado como cobertura complementaria. Resolver bloqueos e incidencias que comprometan el flujo o su evidencia antes de cerrar. [Criterio de #114](https://github.com/Marilu-su/TakeAndGo/issues/114)
+- **Aprobación.** #29 acredita un pedido nuevo hasta `COMPLETED` mediante el flujo normal, sin edición directa de la base. La aceptación de los casos límite con evidencia de distintos entornos y versiones requiere conformidad explícita del equipo. [Criterio de #114](https://github.com/Marilu-su/TakeAndGo/issues/114)
 
-## Smoke del día de la defensa
+## Checklist de defensa del lunes 30/11
 
 Con MVP-04 y MVP-20 cerrados, Ivo coordina con Maca, Lauti y Brenda la pasada corta de MVP-21 sobre el mismo despliegue. [MVP-21 #117](https://github.com/Marilu-su/TakeAndGo/issues/117)
 
 - [ ] Confirmar URLs, SHA de web y API, `database: "ok"`, logs disponibles y señal del monitor.
 - [ ] Abrir portada e iniciar sesión como cliente y staff. Verificar que el empleado tenga un único acceso a Cocina.
 - [ ] Abrir SIS001, observar disponibilidad y realizar una consulta breve de MenIA.
-- [ ] Confirmar una ventana ofrecida, un pago de prueba con retorno, preparación y retiro. Tener lista la alternativa manual.
+- [ ] Confirmar ventana, pago sandbox con retorno, preparación y retiro en la pasada autorizada de MVP-21. Verificar disponibilidad de lector si se va a usar QR. Tener lista la alternativa manual ya acreditada en #29.
 - [ ] Revisar guion, diagrama cloud y decisiones de IA de MVP-04. Dejar a mano la matriz y los enlaces de evidencia del candidato.
