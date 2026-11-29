@@ -65,7 +65,7 @@ export function CatalogAdmin({ storeId }: { storeId: string }) {
         <div className="cards workspace-cards">{resource.data?.map(row => {
           const artwork = categoryArtwork(categories.data?.find(category => category.id === row.categoryId)?.name ?? '');
           return <article className="panel form-stack workspace-card catalog-admin-card" key={row.id}>
-          {kind === 'products' && <div className="product-art catalog-admin-art" data-tone={artwork.tone} aria-hidden="true">{artwork.icon}</div>}
+          {kind === 'products' && <div className="product-art catalog-admin-art" data-tone={artwork.tone}><span aria-hidden="true">{artwork.icon}</span>{artwork.tone !== 'meal' && <small className="art-caption">Imagen ilustrativa</small>}</div>}
           <div className="order-card-top">
             <h3>{row.name}</h3>
             <span className="order-badge" data-tone={row.isActive ? 'success' : 'neutral'}>{row.isActive ? 'Activo' : 'Inactivo'}</span>

@@ -360,7 +360,7 @@ body {
   justify-self: center;
   box-shadow: 0 .4rem 1.25rem #56261546;
 }
-.catalog-page:has(.cart-panel:target) .mobile-cart { display: none; }
+.catalog-page:has(.cart-panel:focus-within) .mobile-cart { display: none; }
 .empty-state { padding: 1rem; border-radius: var(--radius-control); background: var(--background); color: var(--text-muted); }
 .resource-loading { color: var(--info-text); background: var(--info-surface); padding: .75rem 1rem; border-radius: var(--radius-control); }
 .resource-error button { justify-self: start; }
@@ -408,6 +408,18 @@ body {
   }
 }
 
+.product-art { position: relative; }
+.art-caption {
+  position: absolute;
+  bottom: .35rem;
+  right: .35rem;
+  color: var(--foreground);
+  background: var(--surface);
+  padding: .15rem .45rem;
+  border-radius: .4rem;
+  font-size: .69rem;
+  font-weight: 650;
+}
 .product-art:not([data-tone="meal"]) {
   background-image: url('/market-categories.jpg');
   background-repeat: no-repeat;

@@ -26,42 +26,35 @@ export function StockView({ storeId }: { storeId: string }) {
   const path = `/api/v1/stores/${encodeURIComponent(storeId)}/stock`;
   const resource = useResource<Stock>(path);
   const movements = useResource<Movement[]>(`${path}/movements`);
-  const restockPending = useRef(false);
-  const [restocking, setRestocking] = useState<string>();
+  const mutationPending = useRef(false);
+  const [mutation, setMutation] = useState<{ kind: 'adjust' | 'restock'; id: string }>();
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  async function adjust(event: FormEvent<HTMLFormElement>, kind: 'products' | 'additions', id: string) {
-    event.preventDefault(); const values = new FormData(event.currentTarget);
-    setError(''); setMessage('');
-    try {
-      await sessionRequest(`/api/v1/stores/${encodeURIComponent(storeId)}/stock`, { method: 'PUT', body: JSON.stringify({ ...(kind === 'products' ? { productId: id } : { additionId: id }), availableStock: Number(values.get('availableStock')), reason: String(values.get('reason')).trim() }) });
-      setMessage('Stock actualizado y ajuste registrado.'); resource.reload(); movements.reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el stock.'); }
-  }
-  async function restock(event: FormEvent<HTMLFormElement>, kind: 'products' | 'additions', id: string) {
+  async function saveStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (restockPending.current) return;
+    if (mutationPending.current) return;
     const form = event.currentTarget;
+    const { itemId: id, itemKind: kind, operation } = form.dataset;
+    if (!id || (kind !== 'products' && kind !== 'additions') || (operation !== 'adjust' && operation !== 'restock')) return;
     const values = new FormData(form);
-    restockPending.current = true;
-    setRestocking(id); setError(''); setMessage('');
+    const restock = operation === 'restock';
+    const item = kind === 'products' ? { productId: id } : { additionId: id };
+    const quantity = restock ? { quantity: Number(values.get('quantity')) } : { availableStock: Number(values.get('availableStock')) };
+    mutationPending.current = true;
+    setMutation({ kind: operation, id }); setError(''); setMessage('');
     try {
-      await sessionRequest(`${path}/restock`, {
-        method: 'POST',
-        body: JSON.stringify({
-          ...(kind === 'products' ? { productId: id } : { additionId: id }),
-          quantity: Number(values.get('quantity')),
-          reason: String(values.get('reason')).trim(),
-        }),
+      await sessionRequest(restock ? `${path}/restock` : path, {
+        method: restock ? 'POST' : 'PUT',
+        body: JSON.stringify({ ...item, ...quantity, reason: String(values.get('reason')).trim() }),
       });
-      form.reset();
-      setMessage('Reposición registrada.');
+      if (restock) form.reset();
+      setMessage(restock ? 'Reposición registrada.' : 'Stock actualizado y ajuste registrado.');
       resource.reload(); movements.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo registrar la reposición.');
+      setError(cause instanceof Error ? cause.message : restock ? 'No se pudo registrar la reposición.' : 'No se pudo actualizar el stock.');
     } finally {
-      restockPending.current = false;
-      setRestocking(undefined);
+      mutationPending.current = false;
+      setMutation(undefined);
     }
   }
 
@@ -85,18 +78,18 @@ export function StockView({ storeId }: { storeId: string }) {
           </dl> : <p className="info">Sin control de stock configurado.</p>}
           <details className="workspace-disclosure">
             <summary>Ajustar stock</summary>
-            <form className="form-stack" onSubmit={event => void adjust(event, kind, item.id)}>
+            <form className="form-stack" data-item-id={item.id} data-item-kind={kind} data-operation="adjust" onSubmit={saveStock}>
               <label>Stock disponible<input type="number" name="availableStock" min={item.stock?.reservedStock ?? 0} step={1} defaultValue={item.stock?.availableStock ?? 0} required /></label>
               <label>Motivo del ajuste<input name="reason" maxLength={240} required /></label>
-              <button>Guardar ajuste</button>
+              <button disabled={!!mutation}>{mutation?.kind === 'adjust' && mutation.id === item.id ? 'Guardando…' : 'Guardar ajuste'}</button>
             </form>
           </details>
           {item.stock && <details className="workspace-disclosure">
             <summary>Registrar reposición</summary>
-            <form className="form-stack" onSubmit={event => void restock(event, kind, item.id)}>
+            <form className="form-stack" data-item-id={item.id} data-item-kind={kind} data-operation="restock" onSubmit={saveStock}>
               <label>Cantidad a reponer<input name="quantity" type="number" min={1} max={100000} step={1} required /></label>
               <label>Motivo de la reposición<input name="reason" maxLength={240} required /></label>
-              <button disabled={!!restocking}>{restocking === item.id ? 'Registrando…' : 'Guardar reposición'}</button>
+              <button disabled={!!mutation}>{mutation?.kind === 'restock' && mutation.id === item.id ? 'Registrando…' : 'Guardar reposición'}</button>
             </form>
           </details>}
         </article>)}

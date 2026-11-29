@@ -21,7 +21,7 @@ export function ProductPicker({ product, category = '', add }: { product: Produc
   }
   const artwork = categoryArtwork(category);
   return <form className="product-card" onSubmit={submit}>
-    <div className="product-art" data-tone={artwork.tone} aria-hidden="true">{artwork.icon}</div>
+    <div className="product-art" data-tone={artwork.tone}><span aria-hidden="true">{artwork.icon}</span>{artwork.tone !== 'meal' && <small className="art-caption">Imagen ilustrativa</small>}</div>
     <div className="product-details">
       <h3>{product.name}</h3>{product.description && <p>{product.description}</p>}{product.dietaryTags?.length ? <p>Apto: {product.dietaryTags.map(tag => ({ VEGETARIAN: 'vegetariano', VEGAN: 'vegano', GLUTEN_FREE: 'sin TACC' }[tag] || tag)).join(', ')}</p> : null}{product.allergensVerified ? <p>Alérgenos declarados: {product.allergens?.length ? product.allergens.join(', ') : 'ninguno'}</p> : <p>Información de alérgenos no revisada</p>}<p className="price">{money(product.priceCents)}</p>
     {product.additions.length > 0 && <fieldset className="product-additions"><legend>Adicionales opcionales</legend>{product.additions.map(a => <label key={a.id}><span><input type="checkbox" name="addition" value={a.id} />{a.name} · +{money(a.priceCents)}</span></label>)}</fieldset>}
