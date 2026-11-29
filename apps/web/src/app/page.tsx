@@ -43,7 +43,7 @@ export default function Home() {
   }
 
   return (
-    <main className="tg-entry">
+    <main className="tg-entry tg-home">
       <div className="tg-entry-grid">
         <header className="tg-hero">
           <BrandMark />
@@ -52,8 +52,8 @@ export default function Home() {
         </header>
 
         <section className="tg-access">
-          <h2>¿Qué querés hacer?</h2>
-          <p>Elegí cómo usar Take&amp;Go. Los accesos de administración requieren una cuenta habilitada.</p>
+          <h2>Tu buffet, más cerca</h2>
+          <p>Elegí tu comida y reservá un horario de retiro en el buffet de tu facultad.</p>
           <nav aria-label="Accesos de Take&Go" className="tg-links">
             <Link className="button" href="/registro">Quiero comprar</Link>
             <Link className="button secondary" href="/login">Ya tengo una cuenta</Link>
@@ -73,7 +73,7 @@ export default function Home() {
       <section className="tg-health">
         <h2 className="mb-4 text-lg font-semibold">Estado del sistema</h2>
 
-        {health.kind === "loading" && <p>🟡 Consultando backend...</p>}
+        {health.kind === "loading" && <p role="status" className="resource-loading">Consultando backend…</p>}
 
         {health.kind === "ok" && (
           <div className="space-y-1">

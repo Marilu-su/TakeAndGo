@@ -5,6 +5,7 @@ import { sessionRequest } from '@/lib/session';
 import { money, type Addition, type Category, type Product } from '@/lib/types';
 import { parsePriceCents } from '@/lib/price';
 import { ResourceState } from './resource-state';
+import { categoryArtwork } from './product-picker';
 
 type Kind = 'categories' | 'products' | 'additions';
 type Row = Category & Partial<Product>;
@@ -53,19 +54,46 @@ export function CatalogAdmin({ storeId }: { storeId: string }) {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar.'); }
     finally { setBusy(false); }
   }
-  return <><div className="actions" aria-label="Secciones del catálogo">{(Object.keys(labels) as Kind[]).map(value => <button key={value} className={kind === value ? '' : 'secondary'} disabled={busy || !!pending} aria-pressed={kind === value} onClick={() => { setKind(value); setEdit(undefined); setConfigure(undefined); setError(''); setMessage(''); }}>{labels[value]}</button>)}</div>
-    <h2>{labels[kind]}</h2><ResourceState {...resource} retry={resource.reload} />
+  return <><div className="category-tabs" aria-label="Secciones del catálogo">{(Object.keys(labels) as Kind[]).map(value => <button key={value} disabled={busy || !!pending} aria-pressed={kind === value} onClick={() => { setKind(value); setEdit(undefined); setConfigure(undefined); setError(''); setMessage(''); }}>{labels[value]}</button>)}</div>
+    <ResourceState {...resource} retry={resource.reload} />
     {error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}
-    {pending && <section className="panel form-stack" role="alertdialog" aria-label="Confirmar operación"><h3>{pending.label}</h3><p>Confirmá para aplicar esta operación al buffet.</p><div className="actions"><button disabled={busy} onClick={execute}>{busy ? 'Guardando…' : 'Confirmar'}</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></section>}
-    <div className="cards">{resource.data?.map(row => <article className="panel form-stack" key={row.id}><h3>{row.name}</h3>{row.description && <p>{row.description}</p>}{row.priceCents !== undefined && <p className="price">{money(row.priceCents)}</p>}<p>{row.isActive ? 'Activo' : 'Inactivo'}</p><div className="actions"><button className="secondary" disabled={busy || !!pending || !row.isActive} onClick={() => { setEdit(row); setConfigure(undefined); setError(''); }}>Editar</button><button className="secondary" disabled={busy || !!pending || !row.isActive} onClick={() => setPending({ path: `${base}/${kind}/${encodeURIComponent(row.id)}/deactivate`, method: 'POST', label: `Desactivar ${row.name}` })}>Desactivar</button>{kind === 'products' && <button className="secondary" disabled={busy || !!pending || !row.isActive} onClick={() => setConfigure(row)}>Configurar adicionales</button>}</div></article>)}</div>
-    {resource.data?.length === 0 && <p>Todavía no hay elementos en esta sección.</p>}
+    {pending && <section className="panel form-stack cancellation-box" role="alertdialog" aria-label="Confirmar operación"><h3>{pending.label}</h3><p>Confirmá para aplicar esta operación al buffet.</p><div className="actions"><button disabled={busy} onClick={execute}>{busy ? 'Guardando…' : 'Confirmar'}</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></section>}
+    <div className="catalog-workspace">
+      <section className="form-stack" aria-labelledby="catalog-admin-list">
+        <h2 id="catalog-admin-list">{labels[kind]}</h2>
+        {resource.data?.length === 0 && <p className="empty-state">Todavía no hay elementos en esta sección.</p>}
+        <div className="cards workspace-cards">{resource.data?.map(row => {
+          const artwork = categoryArtwork(categories.data?.find(category => category.id === row.categoryId)?.name ?? '');
+          return <article className="panel form-stack workspace-card catalog-admin-card" key={row.id}>
+          {kind === 'products' && <div className="product-art catalog-admin-art" data-tone={artwork.tone}><span aria-hidden="true">{artwork.icon}</span>{artwork.tone !== 'meal' && <small className="art-caption">Imagen ilustrativa</small>}</div>}
+          <div className="order-card-top">
+            <h3>{row.name}</h3>
+            <span className="order-badge" data-tone={row.isActive ? 'success' : 'neutral'}>{row.isActive ? 'Activo' : 'Inactivo'}</span>
+          </div>
+          {row.description && <p>{row.description}</p>}
+          {row.priceCents !== undefined && <p className="price">{money(row.priceCents)}</p>}
+          {kind === 'products' && <>
+            {!!row.dietaryTags?.length && <p className="muted">{row.dietaryTags.map(tag => ({ VEGETARIAN: 'Vegetariano', VEGAN: 'Vegano', GLUTEN_FREE: 'Sin TACC' }[tag] ?? tag)).join(' · ')}</p>}
+            <p className="muted">{row.allergensVerified ? `Alérgenos declarados: ${row.allergens?.join(', ') || 'ninguno'}` : 'Alérgenos sin verificar'}</p>
+          </>}
+          <div className="actions">
+            <button className="secondary" disabled={busy || !!pending || !row.isActive} onClick={() => { setEdit(row); setConfigure(undefined); setError(''); }}>Editar</button>
+            <button className="secondary button-destructive" disabled={busy || !!pending || !row.isActive} onClick={() => setPending({ path: `${base}/${kind}/${encodeURIComponent(row.id)}/deactivate`, method: 'POST', label: `Desactivar ${row.name}` })}>Desactivar</button>
+            {kind === 'products' && <button className="secondary" disabled={busy || !!pending || !row.isActive} onClick={() => setConfigure(row)}>Configurar adicionales</button>}
+          </div>
+        </article>;
+        })}</div>
+      </section>
+      <aside className="form-stack" aria-label="Edición del catálogo">
     {configure && <ProductAdditions key={configure.id} base={base} product={configure} additions={additions.data || []} close={() => setConfigure(undefined)} />}
-    <form className="panel form-stack" key={`${kind}-${edit?.id || 'new'}-${formVersion}`} onSubmit={prepare}><h2>{edit ? `Editar ${edit.name}` : 'Crear nuevo elemento'}</h2><fieldset className="form-stack" disabled={busy || !!pending}>
+    <form className="panel form-stack workspace-card" key={`${kind}-${edit?.id || 'new'}-${formVersion}`} onSubmit={prepare}><h2>{edit ? `Editar ${edit.name}` : 'Crear nuevo elemento'}</h2><fieldset className="form-stack" disabled={busy || !!pending}>
       <label>Nombre<input name="name" required maxLength={120} defaultValue={edit?.name} /></label>
       {kind !== 'categories' && <label>Precio en pesos<input name="price" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?" defaultValue={edit?.priceCents !== undefined ? (edit.priceCents / 100).toFixed(2) : ''} placeholder="1500,00" /></label>}
-      {kind === 'products' && <><ResourceState {...categories} retry={categories.reload} /><label>Categoría<select name="category" required defaultValue={edit?.categoryId || ''}><option value="" disabled>Seleccionar categoría</option>{categories.data?.filter(c => c.isActive).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Descripción<textarea name="description" maxLength={2000} defaultValue={edit?.description || ''} /></label><label>Tiempo base de preparación (segundos)<input name="seconds" type="number" min={0} max={2147483647} step={1} required defaultValue={edit?.basePreparationSeconds ?? 0} /></label><fieldset className="form-stack"><legend>Características dietarias verificadas</legend><label><span><input type="checkbox" name="dietaryTag" value="VEGETARIAN" defaultChecked={edit?.dietaryTags?.includes('VEGETARIAN')} />Vegetariano</span></label><label><span><input type="checkbox" name="dietaryTag" value="VEGAN" defaultChecked={edit?.dietaryTags?.includes('VEGAN')} />Vegano</span></label><label><span><input type="checkbox" name="dietaryTag" value="GLUTEN_FREE" defaultChecked={edit?.dietaryTags?.includes('GLUTEN_FREE')} />Sin TACC</span></label></fieldset><label>Alérgenos presentes<input name="allergens" maxLength={800} defaultValue={edit?.allergens?.join(', ') || ''} placeholder="Ej.: maní, leche" /></label><label><span><input type="checkbox" name="allergensVerified" defaultChecked={edit?.allergensVerified} />Revisé y declaré los alérgenos de este producto</span></label><p>Separalos con comas. Usá los mismos nombres que el cliente escribirá para filtrar alergias.</p></>}
+      {kind === 'products' && <><ResourceState {...categories} retry={categories.reload} /><label>Categoría<select name="category" required defaultValue={edit?.categoryId || ''}><option value="" disabled>Seleccionar categoría</option>{categories.data?.filter(c => c.isActive).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Descripción<textarea name="description" maxLength={2000} defaultValue={edit?.description || ''} /></label><label>Tiempo base de preparación (segundos)<input name="seconds" type="number" min={0} max={2147483647} step={1} required defaultValue={edit?.basePreparationSeconds ?? 0} /></label><fieldset className="form-stack preference-section"><legend>Características dietarias verificadas</legend><label><span><input type="checkbox" name="dietaryTag" value="VEGETARIAN" defaultChecked={edit?.dietaryTags?.includes('VEGETARIAN')} />Vegetariano</span></label><label><span><input type="checkbox" name="dietaryTag" value="VEGAN" defaultChecked={edit?.dietaryTags?.includes('VEGAN')} />Vegano</span></label><label><span><input type="checkbox" name="dietaryTag" value="GLUTEN_FREE" defaultChecked={edit?.dietaryTags?.includes('GLUTEN_FREE')} />Sin TACC</span></label></fieldset><label>Alérgenos presentes<input name="allergens" maxLength={800} defaultValue={edit?.allergens?.join(', ') || ''} placeholder="Ej.: maní, leche" /></label><label><span><input type="checkbox" name="allergensVerified" defaultChecked={edit?.allergensVerified} />Revisé y declaré los alérgenos de este producto</span></label><p>Separalos con comas. Usá los mismos nombres que el cliente escribirá para filtrar alergias.</p></>}
       <div className="actions"><button>{edit ? 'Revisar cambios' : 'Revisar creación'}</button>{edit && <button type="button" className="secondary" onClick={() => setEdit(undefined)}>Cancelar edición</button>}</div>
-    </fieldset></form></>;
+    </fieldset></form>
+      </aside>
+    </div></>;
 }
 
 function ProductAdditions({ base, product, additions, close }: { base: string; product: Row; additions: Addition[]; close: () => void }) {
@@ -81,8 +109,8 @@ function ProductAdditions({ base, product, additions, close }: { base: string; p
     catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudieron guardar los adicionales.'); }
     finally { setBusy(false); }
   }
-  return <section className="panel form-stack"><h2>Adicionales de {product.name}</h2><ResourceState {...resource} retry={resource.reload} />{error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}
+  return <section className="panel form-stack workspace-card"><h2>Adicionales de {product.name}</h2><ResourceState {...resource} retry={resource.reload} />{error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}
     {resource.data && <form key={resource.data.map(a => a.id).join(',')} className="form-stack" onSubmit={event => { event.preventDefault(); setMessage(''); setPending(new FormData(event.currentTarget).getAll('addition').map(String)); }}><fieldset disabled={busy || !!pending} className="form-stack">{additions.filter(a => a.isActive).map(a => <label key={a.id}><span><input type="checkbox" name="addition" value={a.id} defaultChecked={resource.data?.some(current => current.id === a.id)} />{a.name} · {money(a.priceCents)}</span></label>)}{additions.length === 0 && <p>No hay adicionales cargados.</p>}<button>Revisar selección</button></fieldset></form>}
-    {pending && <div role="alertdialog" aria-label="Confirmar adicionales"><p>¿Reemplazar la selección por {pending.length} adicionales?</p><div className="actions"><button disabled={busy} onClick={save}>Confirmar</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></div>}
+    {pending && <div role="alertdialog" aria-label="Confirmar adicionales" className="form-stack cancellation-box"><p>¿Reemplazar la selección por {pending.length} adicionales?</p><div className="actions"><button disabled={busy} onClick={save}>Confirmar</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></div>}
     <button className="secondary" disabled={busy} onClick={close}>Cerrar configuración</button></section>;
 }

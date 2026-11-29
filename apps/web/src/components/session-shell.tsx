@@ -1,7 +1,8 @@
 'use client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { BrandMark } from './brand-mark';
 import { authClient } from '@/lib/auth/client';
 import { getActor, type Actor } from '@/lib/session';
 import { ApiError } from '@/lib/api';
@@ -13,6 +14,7 @@ export function useActor() {
 }
 export function SessionShell({ children, admin = false, staff = false }: { children: ReactNode; admin?: boolean; staff?: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [actor, setActor] = useState<Actor>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
@@ -37,8 +39,23 @@ export function SessionShell({ children, admin = false, staff = false }: { child
       setActor(undefined); router.replace('/login'); router.refresh();
     } catch { setError('No se pudo cerrar la sesión. Reintentá.'); }
   }
-  return <><header className="site-header"><Link className="brand" href={staff ? '/cocina' : admin ? '/admin' : '/buffets'}>Take&amp;Go</Link><nav>
-    <Link href={staff ? '/cocina' : admin ? '/admin' : '/buffets'}>{staff ? 'Cocina' : admin ? 'Administración' : 'Mis buffets'}</Link>
-    {!admin && !staff && <><Link href="/pedidos">Mis pedidos</Link><Link href="/perfil">Perfil y preferencias</Link><Link href="/organizacion/nueva">Crear organización</Link></>}{admin && actor?.role === 'STORE_ADMIN' && <Link href="/cocina">Cocina y retiros</Link>}<button className="secondary" onClick={logout}>Cerrar sesión</button>
-  </nav></header>{error ? <main className="page"><p role="alert" className="error">{error}</p><button onClick={() => { setError(''); setRevision(v => v + 1); }}>Reintentar</button></main> : actor ? <ActorContext.Provider value={actor}>{children}</ActorContext.Provider> : <main className="page" role="status">Verificando sesión…</main>}</>;
+  const home = staff ? '/cocina' : admin ? '/admin' : '/buffets';
+  const navigation = [
+    { href: home, label: staff ? 'Cocina' : admin ? 'Administración' : 'Mis buffets' },
+    ...(!admin && !staff ? [
+      { href: '/pedidos', label: 'Mis pedidos' },
+      { href: '/perfil', label: 'Perfil y preferencias' },
+      { href: '/organizacion/nueva', label: 'Crear organización' },
+    ] : []),
+    ...(admin && actor?.role === 'STORE_ADMIN' ? [{ href: '/cocina', label: 'Cocina y retiros' }] : []),
+  ];
+  return <><header className="site-header">
+    <div className="site-header-inner">
+      <Link className="brand" href={home}><BrandMark /><span>Take&amp;Go</span></Link>
+      <nav aria-label="Navegación principal">
+        {navigation.map(({ href, label }) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : pathname?.startsWith(href + '/') ? 'location' : undefined}>{label}</Link>)}
+      </nav>
+      <button className="secondary logout-button" onClick={logout}>Cerrar sesión</button>
+    </div>
+  </header>{error ? <main className="page"><p role="alert" className="error">{error}</p><button onClick={() => { setError(''); setRevision(v => v + 1); }}>Reintentar</button></main> : actor ? <ActorContext.Provider value={actor}>{children}</ActorContext.Provider> : <main className="page" role="status">Verificando sesión…</main>}</>;
 }

@@ -52,19 +52,25 @@ export function OrganizationAdmin({ organizationId }: { organizationId: string }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar la configuración.'); }
     finally { setBusy(false); }
   }
-  return <><h2>Buffets de la organización</h2><ResourceState {...resource} retry={resource.reload} />
+  return <><section className="form-stack" aria-labelledby="organization-stores"><h2 id="organization-stores">Buffets de la organización</h2><ResourceState {...resource} retry={resource.reload} />
     {error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}
-    {pending && <section role="alertdialog" aria-label="Confirmar desactivación" className="panel form-stack"><p>¿Desactivar {pending.name}?</p><div className="actions"><button disabled={busy} onClick={deactivate}>Confirmar desactivación</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></section>}
-    <div className="cards">{resource.data?.map(store => <article key={store.id} className="panel form-stack"><h3>{store.name}</h3><p>Código: {store.code}</p><p>{store.status}</p><button className="secondary" disabled={busy || store.status === 'INACTIVE'} onClick={() => setPending(store)}>Desactivar</button></article>)}</div>
-    {resource.data?.length === 0 && <p>No hay buffets registrados en esta organización.</p>}
-    <form className="panel form-stack" onSubmit={saveAdvanceDays}><h2>Anticipación de pedidos</h2><p>Máximo de días por adelantado en todos los buffets de esta organización.</p><ResourceState {...settings} retry={settings.reload} /><label>Días<input type="number" min={1} max={30} step={1} required value={advanceDays} onChange={event => setAdvanceDaysDraft({ source: settings.data, value: Number(event.target.value) })} /></label><button disabled={busy || settings.loading}>Guardar configuración</button></form>
-    <form className="panel form-stack" onSubmit={create}><h2>Crear buffet</h2><label>Nombre<input name="name" required maxLength={120} /></label><label>Código<input name="code" required pattern="[A-Za-z]{3}[0-9]{3}" maxLength={6} placeholder="ABC123" title="Tres letras y tres números" /></label><button disabled={busy}>Crear buffet</button></form>
-    <form className="panel form-stack" onSubmit={assignStaff}>
+    {pending && <section role="alertdialog" aria-label="Confirmar desactivación" className="panel form-stack cancellation-box"><p>¿Desactivar {pending.name}?</p><div className="actions"><button className="button-destructive" disabled={busy} onClick={deactivate}>Confirmar desactivación</button><button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>Volver</button></div></section>}
+    <div className="cards workspace-cards">{resource.data?.map(store => <article key={store.id} className="panel form-stack workspace-card">
+      <div className="order-card-top"><h3>{store.name}</h3><span className="order-badge" data-tone={store.status === 'ACTIVE' ? 'success' : 'neutral'}>{store.status === 'ACTIVE' ? 'Activo' : store.status === 'INACTIVE' ? 'Inactivo' : store.status}</span></div>
+      <p>Código de asociación <code className="workspace-code">{store.code}</code></p><button className="secondary button-destructive" disabled={busy || store.status === 'INACTIVE'} onClick={() => setPending(store)}>Desactivar</button></article>)}</div>
+    {resource.data?.length === 0 && <p className="empty-state">No hay buffets registrados en esta organización.</p>}
+    </section>
+    <section className="workspace-pair" aria-label="Configuración de buffets">
+    <form className="panel form-stack workspace-card" onSubmit={saveAdvanceDays}><h2>Anticipación de pedidos</h2><p>Máximo de días por adelantado en todos los buffets de esta organización.</p><ResourceState {...settings} retry={settings.reload} /><label>Días<input type="number" min={1} max={30} step={1} required value={advanceDays} onChange={event => setAdvanceDaysDraft({ source: settings.data, value: Number(event.target.value) })} /></label><button disabled={busy || settings.loading}>Guardar configuración</button></form>
+    <form className="panel form-stack workspace-card" onSubmit={create}><h2>Crear buffet</h2><label>Nombre<input name="name" required maxLength={120} /></label><label>Código<input name="code" required pattern="[A-Za-z]{3}[0-9]{3}" maxLength={6} placeholder="ABC123" title="Tres letras y tres números" /></label><button disabled={busy}>Crear buffet</button></form>
+    </section>
+    <form className="panel form-stack workspace-card staff-admin" onSubmit={assignStaff}>
       <h2>Habilitar personal de un buffet</h2>
-      <p>La persona debe tener una cuenta creada. Asignar un rol nuevo reemplaza el rol de staff anterior.</p>
+      <p className="warning">La persona debe tener una cuenta creada. Asignar un rol nuevo reemplaza el rol de staff anterior.</p><div className="workspace-fields">
       <label>Correo electrónico<input name="email" type="email" required /></label>
       <label>Buffet<select name="storeId" required defaultValue=""><option value="" disabled>Elegí un buffet</option>{resource.data?.filter(store => store.status !== 'INACTIVE').map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>
       <label>Rol<select name="role" defaultValue="STORE_ADMIN"><option value="STORE_ADMIN">Administrador del buffet</option><option value="STORE_EMPLOYEE">Personal de cocina y retiro</option></select></label>
+      </div>
       {staffMessage && <p role="status" className="success">{staffMessage}</p>}
       <button disabled={busy || !resource.data?.length}>Asignar rol</button>
     </form></>;

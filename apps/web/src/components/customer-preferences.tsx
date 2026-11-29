@@ -45,9 +45,17 @@ export function CustomerPreferences() {
     finally { setBusy(false); }
   }
 
-  return <main className="page form-stack"><h1>Perfil y preferencias</h1><p>Las restricciones y alergias se usan para filtrar productos en los buffets.</p><ResourceState {...resource} retry={resource.reload} />
-    <form className="panel form-stack" onSubmit={save}><fieldset className="form-stack" disabled={busy}><legend>Preferencias dietarias</legend>{options.map(option => <label key={option.value}><span><input type="checkbox" checked={dietaryRestrictions.includes(option.value)} onChange={() => toggle(option.value)} />{option.label}</span></label>)}
-      <label>Alergias<input value={allergies} onChange={event => updateDraft(dietaryRestrictions, event.target.value)} placeholder="Ej.: maní, leche" /></label><p>Separá cada alergia con una coma y usá los nombres que declara el buffet. Se ignoran diferencias de mayúsculas y tildes.</p>
+  return <main className="page orders-page workspace-page preferences-page">
+    <header className="order-page-heading"><div><h1>Perfil y preferencias</h1><p>Elegí qué opciones querés ver en el catálogo de tus buffets.</p></div><span className="order-badge" data-tone="neutral">Cuenta de cliente</span></header><ResourceState {...resource} retry={resource.reload} />
+    <form className="panel form-stack workspace-card" onSubmit={save}>
+      <fieldset className="form-stack" disabled={busy}>
+        <legend>Preferencias alimentarias</legend>
+        <div className="workspace-pair">
+          <section className="form-stack preference-section"><h2>Preferencias dietarias</h2><div className="workspace-options">{options.map(option => <label className="workspace-option" key={option.value}><span><input type="checkbox" checked={dietaryRestrictions.includes(option.value)} onChange={() => toggle(option.value)} />{option.label}</span></label>)}
+        </div></section>
+        <section className="form-stack preference-section"><h2>Exclusiones</h2>
+      <label>Alergias<input value={allergies} onChange={event => updateDraft(dietaryRestrictions, event.target.value)} placeholder="Ej.: maní, leche" /></label><p>Separá cada alergia con una coma y usá los nombres que declara el buffet. Se ignoran diferencias de mayúsculas y tildes.</p></section>
+        </div>
       {error && <p role="alert" className="error">{error}</p>}{message && <p role="status" className="success">{message}</p>}<button disabled={busy || resource.loading}>{busy ? 'Guardando…' : 'Guardar preferencias'}</button>
     </fieldset></form>
   </main>;

@@ -1,5 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { AuthLayout } from '@/components/auth-layout';
 import { sessionRequest } from '@/lib/session';
 import { useRouter } from 'next/navigation';
 const PENDING_CUSTOMER_NAME = 'takeandgo.pending-customer-name';
@@ -26,5 +27,5 @@ export default function AltaCliente() {
     }
     finally { setBusy(false); }
   }
-  return <main className="auth-page"><form onSubmit={submit} className="panel form-stack"><h1>Completá tu perfil de cliente</h1><p>Tu cuenta necesita un perfil de Take&amp;Go para asociar buffets.</p><label>Nombre<input name="name" required maxLength={120} ref={initializeName} /></label>{error && <p role="alert" className="error">{error}</p>}<button disabled={busy}>Continuar</button><a href="/login">Volver a ingresar</a></form></main>;
+  return <AuthLayout><form onSubmit={submit} className="tg-access form-stack"><h1>Completá tu perfil de cliente</h1><p>Tu cuenta necesita un perfil de Take&amp;Go para asociar buffets.</p><label>Nombre<input name="name" required maxLength={120} ref={initializeName} /></label>{error && <p role="alert" className="error">{error}</p>}<button disabled={busy}>Continuar</button><a href="/login">Volver a ingresar</a></form></AuthLayout>;
 }
