@@ -65,20 +65,42 @@ export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; chang
       {review && <div className="form-stack cart-review">
         <ResourceState {...resource} retry={resource.reload} />
         {availability?.requiresPickupWindow && (
-          availability.windows.length ? <>
-            <label>Ventana de retiro de hoy (hora de Buenos Aires)
-              <select value={selected} disabled={busy} onChange={event => { setSelected(event.target.value); setError(''); }}>
-                <option value="">Elegí un horario</option>
-                {availability.windows.map(window => <option key={window.promisedFrom} value={window.promisedFrom}>
-                  {formatPickupTime(window.promisedFrom)}–{formatPickupTime(window.promisedTo)}
-                </option>)}
-              </select>
-            </label>
-            {selectedWindow && <p className="info">Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.</p>}
-          </> : <>
-            <p role="status" className="warning">No hay ventanas de retiro disponibles para hoy.</p>
-            <button className="secondary" onClick={resource.reload}>Actualizar horarios</button>
-          </>
+          <section className="pickup-schedule" aria-label="Horarios de retiro">
+            <header className="pickup-schedule-heading">
+              <h3>Horario de retiro</h3>
+              <span>Hoy</span>
+            </header>
+            {availability.windows.length > 0 ? (
+              <>
+                <label>
+                  Ventana de retiro
+                  <select
+                    value={selected}
+                    disabled={busy}
+                    onChange={event => { setSelected(event.target.value); setError(''); }}
+                  >
+                    <option value="">Elegí un horario</option>
+                    {availability.windows.map(window => (
+                      <option key={window.promisedFrom} value={window.promisedFrom}>
+                        {formatPickupTime(window.promisedFrom)} a {formatPickupTime(window.promisedTo)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="muted">Hora de Buenos Aires</p>
+                {selectedWindow && (
+                  <p className="pickup-schedule-tolerance" role="status">
+                    Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p role="status" className="warning">No hay horarios de retiro disponibles para hoy.</p>
+                <button className="secondary" onClick={resource.reload}>Actualizar horarios</button>
+              </>
+            )}
+          </section>
         )}
         <p>Al confirmar, se reserva tu pedido durante 5 minutos para que puedas realizar el pago.</p>
         <button disabled={busy || !canConfirm} onClick={place}>{busy ? 'Creando reserva…' : 'Confirmar pedido'}</button>
