@@ -15,11 +15,18 @@ export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; chang
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState('');
+  const [pickupHour, setPickupHour] = useState('');
   const submitting = useRef(false);
   const router = useRouter();
   const resource = useResource<PickupWindowAvailability>(review ? pickupWindowsPath(storeId) : null);
   const availability = resource.loading || resource.error ? undefined : resource.data;
   const { window: selectedWindow, expired } = resolvePickupSelection(availability, selected);
+  const pickupTimes = (availability?.windows ?? []).map(window => {
+    const [hour, minute] = formatPickupTime(window.promisedFrom).split(':');
+    return { hour, minute, value: window.promisedFrom };
+  });
+  const pickupHours = [...new Set(pickupTimes.map(time => time.hour))];
+  const activeHour = pickupHours.includes(pickupHour) ? pickupHour : '';
   if (review && expired) {
     setSelected('');
     setError('El horario elegido ya no está disponible. Elegí otra ventana para confirmar el pedido.');
@@ -72,26 +79,39 @@ export function CartPanel({ lines, change, storeId }: { lines: CartLine[]; chang
             </header>
             {availability.windows.length > 0 ? (
               <>
-                <label>
-                  Ventana de retiro
-                  <select
-                    value={selected}
-                    disabled={busy}
-                    onChange={event => { setSelected(event.target.value); setError(''); }}
-                  >
-                    <option value="">Elegí un horario</option>
-                    {availability.windows.map(window => (
-                      <option key={window.promisedFrom} value={window.promisedFrom}>
-                        {formatPickupTime(window.promisedFrom)} a {formatPickupTime(window.promisedTo)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="pickup-schedule-fields">
+                  <label>
+                    Hora
+                    <select value={activeHour} disabled={busy} onChange={event => {
+                      setPickupHour(event.target.value);
+                      setSelected('');
+                      setError('');
+                    }}>
+                      <option value="">Elegí la hora</option>
+                      {pickupHours.map(hour => <option key={hour} value={hour}>{hour} h</option>)}
+                    </select>
+                  </label>
+                  {activeHour && (
+                    <label>
+                      Minutos
+                      <select value={selected} disabled={busy} onChange={event => {
+                        setSelected(event.target.value);
+                        setError('');
+                      }}>
+                        <option value="">Elegí los minutos</option>
+                        {pickupTimes.filter(time => time.hour === activeHour).map(time => (
+                          <option key={time.value} value={time.value}>{time.minute}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
                 <p className="muted">Hora de Buenos Aires</p>
                 {selectedWindow && (
-                  <p className="pickup-schedule-tolerance" role="status">
-                    Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.
-                  </p>
+                  <div className="pickup-schedule-tolerance" role="status">
+                    <p><strong>Retiro de {formatPickupTime(selectedWindow.promisedFrom)} a {formatPickupTime(selectedWindow.promisedTo)}</strong></p>
+                    <p>Tolerancia hasta las {formatPickupTime(selectedWindow.toleranceUntil)}.</p>
+                  </div>
                 )}
               </>
             ) : (

@@ -370,10 +370,11 @@ body {
   font-size: .8rem;
   font-weight: 650;
 }
+.pickup-schedule-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .65rem; }
 .pickup-schedule label { font-size: .875rem; }
 .pickup-schedule select { min-height: 2.75rem; background-color: var(--surface); font-variant-numeric: tabular-nums; }
 .pickup-schedule > p { font-size: .83rem; }
-.pickup-schedule-tolerance { padding-top: .6rem; border-top: 1px solid var(--border); }
+.pickup-schedule-tolerance { display: grid; gap: .2rem; font-size: .875rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 
 .mobile-cart {
   position: sticky;
