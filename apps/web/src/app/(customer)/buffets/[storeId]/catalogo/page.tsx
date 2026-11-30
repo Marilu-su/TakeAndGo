@@ -1,5 +1,10 @@
 import { StoreCatalog } from '@/components/catalog';
-export default async function Page({ params }: { params: Promise<{ storeId: string }> }) {
+
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ storeId: string }>;
+  searchParams: Promise<{ producto?: string | string[] }>;
+}) {
   const { storeId } = await params;
-  return <StoreCatalog key={storeId} storeId={storeId} />;
+  const { producto } = await searchParams;
+  return <StoreCatalog key={storeId} storeId={storeId} initialProductId={typeof producto === 'string' ? producto : undefined} />;
 }
