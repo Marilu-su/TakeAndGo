@@ -352,6 +352,29 @@ body {
 .cart-total { color: var(--foreground); }
 .cart-review { padding-top: .85rem; border-top: 1px solid var(--border); }
 .cart-review > p { font-size: .9rem; }
+.pickup-schedule {
+  display: grid;
+  gap: .65rem;
+  padding: .85rem;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--surface-soft);
+}
+.pickup-schedule-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.pickup-schedule-heading h3 { font-size: 1rem; }
+.pickup-schedule-heading span {
+  padding: .18rem .5rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.pickup-schedule label { font-size: .875rem; }
+.pickup-schedule select { min-height: 2.75rem; background-color: var(--surface); font-variant-numeric: tabular-nums; }
+.pickup-schedule > p { font-size: .83rem; }
+.pickup-schedule-tolerance { padding-top: .6rem; border-top: 1px solid var(--border); }
+
 .mobile-cart {
   position: sticky;
   bottom: max(.75rem, env(safe-area-inset-bottom));
