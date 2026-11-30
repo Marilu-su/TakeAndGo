@@ -90,8 +90,14 @@ async function confirmOrder({ cart, posts, router }, total, items) {
   fireEvent.click(cart.getByRole('button', { name: 'Revisar pedido' }));
   assert.ok(cart.getByRole('heading', { name: 'Resumen del pedido' }));
   assert.match(cart.getByText(/Total estimado/).textContent, total);
-  const select = await cart.findByRole('combobox', { name: /Ventana de retiro/ });
-  fireEvent.change(select, { target: { value: pickupWindow.promisedFrom } });
+  const hour = await cart.findByRole('combobox', { name: 'Hora' });
+  assert.equal(cart.queryByRole('combobox', { name: 'Minutos' }), null);
+  fireEvent.change(hour, { target: { value: '18' } });
+  const minutes = cart.getByRole('combobox', { name: 'Minutos' });
+  assert.equal(cart.queryByText('Retiro de 18:00 a 18:05'), null);
+  fireEvent.change(minutes, { target: { value: pickupWindow.promisedFrom } });
+  assert.ok(cart.getByText('Retiro de 18:00 a 18:05'));
+  assert.ok(cart.getByText('Tolerancia hasta las 18:10.'));
   const confirm = cart.getByRole('button', { name: 'Confirmar pedido' });
   assert.equal(confirm.disabled, false);
   fireEvent.click(confirm);
