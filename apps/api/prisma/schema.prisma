@@ -1,0 +1,389 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StoreStatus {
+  PENDING_SETUP
+  ACTIVE
+  INACTIVE
+}
+
+model Organization {
+  id             String       @id @default(uuid())
+  name           String
+  maxAdvanceDays Int          @default(7)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  stores         Store[]
+  staff          StaffScope[]
+}
+
+model Store {
+  id             String                    @id @default(uuid())
+  organizationId String
+  name           String
+  code           String                    @unique
+  status         StoreStatus               @default(PENDING_SETUP)
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+  organization   Organization              @relation(fields: [organizationId], references: [id])
+  categories     Category[]
+  products       Product[]
+  additions      Addition[]
+  memberships    CustomerStoreMembership[]
+  staff          StaffScope[]
+  orders         Order[]
+  productStocks  ProductStock[]
+  additionStocks AdditionStock[]
+  stockMovements StockMovement[]
+
+  pickupSchedule StorePickupSchedule?
+
+  @@index([organizationId])
+}
+
+model StorePickupSchedule {
+  storeId                   String @id
+  timeZone                  String
+  opensAtMinute             Int
+  digitalClosesAtMinute     Int
+  operationalClosesAtMinute Int
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id          String                    @id @default(uuid())
+  name        String
+  email       String                    @unique
+  authUserId  String?                   @unique
+  dietaryRestrictions String[]          @default([])
+  allergies   String[]                  @default([])
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  memberships CustomerStoreMembership[]
+  orders      Order[]
+}
+
+model CustomerStoreMembership {
+  customerId String
+  storeId    String
+
+  customer   Customer @relation(fields: [customerId], references: [id])
+  store      Store    @relation(fields: [storeId], references: [id])
+
+  @@id([customerId, storeId])
+}
+
+model Category {
+  id            String    @id @default(uuid())
+  storeId       String
+  name          String
+  isActive      Boolean   @default(true)
+  activeNameKey String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  store         Store     @relation(fields: [storeId], references: [id])
+  products      Product[]
+
+  @@unique([id, storeId])
+  @@unique([storeId, activeNameKey])
+  @@index([storeId])
+}
+
+model Product {
+  id                     String            @id @default(uuid())
+  storeId                String
+  categoryId             String
+  name                   String
+  description            String?
+  priceCents             Int
+  basePreparationSeconds Int
+  isActive               Boolean           @default(true)
+  dietaryTags            String[]          @default([])
+  allergens              String[]          @default([])
+  allergensVerified      Boolean           @default(false)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  store                  Store             @relation(fields: [storeId], references: [id])
+  category               Category          @relation(fields: [categoryId, storeId], references: [id, storeId])
+  additions              ProductAddition[]
+  orderItems             OrderItem[]
+  stock                  ProductStock?
+
+  @@unique([id, storeId])
+  @@index([storeId])
+  @@index([categoryId])
+}
+
+model Addition {
+  id                 String              @id @default(uuid())
+  storeId            String
+  name               String
+  priceCents         Int
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  store              Store               @relation(fields: [storeId], references: [id])
+  products           ProductAddition[]
+  orderItemAdditions OrderItemAddition[]
+  stock              AdditionStock?
+
+  @@unique([id, storeId])
+  @@index([storeId])
+}
+
+model ProductAddition {
+  productId  String
+  additionId String
+  storeId    String
+
+  product    Product  @relation(fields: [productId, storeId], references: [id, storeId])
+  addition   Addition @relation(fields: [additionId, storeId], references: [id, storeId])
+
+  @@id([productId, additionId])
+  @@index([additionId, storeId])
+}
+
+enum StaffRole {
+  ORGANIZATION_ADMIN
+  STORE_ADMIN
+  STORE_EMPLOYEE
+}
+
+model StaffScope {
+  id             String       @id @default(uuid())
+  authUserId     String       @unique
+  role           StaffRole
+  organizationId String
+  storeId        String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  store          Store?       @relation(fields: [storeId], references: [id])
+
+  @@index([organizationId])
+  @@index([storeId])
+}
+
+enum OrderStatus {
+  RESERVED
+  CONFIRMED
+  PREPARING
+  READY_FOR_PICKUP
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  storeId       String
+  customerId    String
+  orderNumber   Int
+  status        OrderStatus @default(RESERVED)
+  totalCents    Int
+  reservedUntil DateTime?
+  pickupCode    String?
+  scheduledForDate DateTime?
+  promisedFrom     DateTime?
+  promisedTo       DateTime?
+  toleranceUntil   DateTime?
+  preparedAt       DateTime?
+  preparedByUserId  String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Confirmación del retiro
+  pickedUpAt       DateTime?
+  pickedUpByUserId String?
+  pickupMethod     PickupMethod?
+
+  pickupTokens     PickupToken[]
+
+
+  store         Store       @relation(fields: [storeId], references: [id])
+  customer      Customer    @relation(fields: [customerId], references: [id])
+  items         OrderItem[]
+  payments      Payment?
+
+  @@unique([storeId, orderNumber])
+  @@index([storeId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItem {
+  id                     String              @id @default(uuid())
+  orderId                String
+  productId              String?
+  productNameSnapshot    String
+  unitPriceCentsSnapshot Int
+  quantity               Int
+  subtotalCents          Int
+  createdAt              DateTime            @default(now())
+
+  order                  Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product                Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+  additions              OrderItemAddition[]
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderItemAddition {
+  id                     String    @id @default(uuid())
+  orderItemId            String
+  additionId             String?
+  additionNameSnapshot   String
+  unitPriceCentsSnapshot Int
+  quantity               Int       @default(1)
+  subtotalCents          Int
+  createdAt              DateTime  @default(now())
+
+  orderItem              OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  addition               Addition? @relation(fields: [additionId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([additionId])
+}
+
+enum StockMovementType {
+  INVENTORY_ADJUSTMENT
+  ORDER_RESERVED
+  ORDER_CANCELLED
+  ORDER_FULFILLED
+  RESTOCK
+  WEEKLY_REVIEW
+}
+
+model ProductStock {
+  id             String   @id @default(uuid())
+  storeId        String
+  productId      String   @unique
+  availableStock Int      @default(0)
+  reservedStock  Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  store          Store    @relation(fields: [storeId], references: [id])
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}
+
+model AdditionStock {
+  id             String   @id @default(uuid())
+  storeId        String
+  additionId     String   @unique
+  availableStock Int      @default(0)
+  reservedStock  Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  store          Store    @relation(fields: [storeId], references: [id])
+  addition       Addition @relation(fields: [additionId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+}
+
+model StockMovement {
+  id          String            @id @default(uuid())
+  storeId     String
+  productId   String?
+  additionId  String?
+  quantity    Int
+  type        StockMovementType
+  referenceId String?
+  reason      String?
+  actorUserId String?
+  createdAt   DateTime          @default(now())
+
+  store       Store             @relation(fields: [storeId], references: [id])
+
+  @@index([storeId])
+  @@index([productId])
+  @@index([additionId])
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  orderId           String        @unique
+  status            PaymentStatus @default(PENDING)
+  amountCents       Int
+  expiresAt         DateTime
+  providerPaymentId String?       @unique
+  // Checkout Pro: preferencia creada en el proveedor y link de pago
+  providerPreferenceId String?    @unique
+  checkoutUrl          String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  compensation      PaymentCompensation?
+  order             Order         @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([status])
+}
+
+enum PaymentCompensationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model PaymentCompensation {
+  id               String                    @id @default(uuid())
+  paymentId        String                    @unique
+  status           PaymentCompensationStatus @default(PENDING)
+  providerRefundId String?                   @unique
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([status])
+}
+
+enum PickupMethod {
+  QR
+  MANUAL
+}
+
+model PickupToken {
+  id        String    @id @default(uuid())
+  orderId   String
+  storeId   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  order     Order     @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, storeId])
+}
