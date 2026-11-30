@@ -51,7 +51,7 @@
 .recommendations { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; list-style: none; padding: 0; }
 .recommendations li { min-width: 0; max-width: 100%; }
 .recommendationCard { display: block; border: 1px solid var(--border); background: var(--surface-soft); color: var(--action-hover); border-radius: .65rem; padding: .45rem .65rem; font-size: .85rem; font-weight: 650; }
-button.recommendationCard:hover { color: var(--surface); background: var(--action-hover); }
+.recommendationCard:hover { color: var(--surface); background: var(--action-hover); }
 .typing, .chatStatus { color: var(--text-muted); font-size: .88rem; }
 .typing { color: var(--info-text); background: var(--info-surface); border-radius: .55rem; padding: .4rem .65rem; width: fit-content; }
 .chatStatus:empty { margin-top: -.75rem; }

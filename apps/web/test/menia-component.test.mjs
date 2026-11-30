@@ -2,17 +2,20 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { loadTs } from './helpers/load-ts.mjs';
+import { createRequire } from 'node:module';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3000' });
-for (const key of ['window', 'document', 'HTMLElement', 'Node', 'MutationObserver']) globalThis[key] = dom.window[key];
+for (const key of ['window', 'document', 'HTMLElement', 'Node', 'MutationObserver', 'FormData']) globalThis[key] = dom.window[key];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.self = dom.window;
 const React = await import('react');
-const { render, fireEvent, waitFor, cleanup } = await import('@testing-library/react');
+const { render, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react');
 const { MeniaChat } = await loadTs('components/menia-chat.tsx');
 const { default: BuffetsPage } = await loadTs('app/(customer)/buffets/page.tsx');
+const { default: CatalogPage } = await loadTs('app/(customer)/buffets/[storeId]/catalogo/page.tsx');
+const { AppRouterContext } = createRequire(import.meta.url)('next/dist/shared/lib/app-router-context.shared-runtime');
 const originalUrl = process.env.NEXT_PUBLIC_API_URL;
 process.env.NEXT_PUBLIC_API_URL = 'http://api.example.test';
 const context = id => ({ storeId: id, storeName: `Buffet ${id}`, organizationId: 'org-prueba' });
@@ -101,6 +104,78 @@ test('MenIA UI: el acceso aparece al seleccionar un buffet activo', async t => {
   assert.equal(view.queryByRole('link', { name: 'Abrir MenIA' }), null);
   fireEvent.click(view.getByRole('button', { name: 'Seleccionar buffet' }));
   assert.equal(view.getByRole('link', { name: 'Abrir MenIA' }).getAttribute('href'), '/buffets/uno/menia');
+});
+
+test('MenIA UI: las recomendaciones abren el producto exacto y conservan el carrito del catálogo', async t => {
+  const productId = 'cafe&especial';
+  const storeId = 'uno';
+  const cards = [
+    { type: 'product', id: productId, title: 'Café recomendado' },
+    { type: 'product', id: 'retirado', title: 'Producto retirado' },
+  ];
+  const categories = [{
+    id: 'bebidas', name: 'Bebidas', products: [
+      { id: 'otro-cafe', name: 'Café', description: 'Descafeinado', priceCents: 1000, additions: [] },
+      { id: productId, name: 'Café', description: 'Especial', priceCents: 2000,
+        additions: [{ id: 'leche', name: 'Leche', priceCents: 500 }] },
+    ],
+  }];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url === '/api/auth/token') return Response.json({ token: 'jwt' });
+    const path = new URL(url).pathname;
+    if (path === '/api/v1/stores/uno/menia/context') return Response.json(context(storeId));
+    if (path === '/api/v1/stores/uno/menia/messages') return Response.json({ ...response(storeId), cards });
+    assert.equal(path, '/api/v1/stores/uno/catalog');
+    return Response.json({ storeId, categories });
+  });
+
+  async function askMenia(view) {
+    fireEvent.change(await view.findByLabelText('Tu mensaje'), { target: { value: '¿Qué me recomendás?' } });
+    fireEvent.click(view.getByRole('button', { name: 'Enviar' }));
+  }
+
+  const chat = render(React.createElement(MeniaChat, { storeId }));
+  await askMenia(chat);
+  const link = await chat.findByRole('link', { name: 'Café recomendado' });
+  const { pathname, searchParams } = new URL(link.href);
+  assert.equal(pathname, '/buffets/uno/catalogo');
+  assert.equal(searchParams.get('producto'), productId);
+  chat.unmount();
+
+  const page = await CatalogPage({
+    params: Promise.resolve({ storeId }),
+    searchParams: Promise.resolve(Object.fromEntries(searchParams)),
+  });
+  const view = render(React.createElement(AppRouterContext.Provider, { value: { prefetch() {} } }, page));
+  const picker = within((await view.findByText('Especial')).closest('form'));
+  assert.equal(view.queryByText('Descafeinado'), null);
+  fireEvent.change(picker.getByLabelText('Cantidad de Café'), { target: { value: '2' } });
+  fireEvent.click(picker.getByRole('checkbox', { name: /Leche/ }));
+  fireEvent.click(picker.getByRole('button', { name: 'Agregar al carrito' }));
+  const cart = within(view.getByRole('region', { name: 'Carrito de compras' }));
+  assert.equal(cart.getByLabelText('Cantidad de Café').value, '2');
+  assert.ok(cart.getByText('Leche'));
+
+  fireEvent.click(view.getByRole('button', { name: 'Ver catálogo completo' }));
+  assert.ok(view.getByText('Descafeinado'));
+  fireEvent.change(view.getByRole('searchbox'), { target: { value: 'Descafeinado' } });
+  assert.equal(view.queryByText('Especial'), null);
+
+  fireEvent.click(view.getByRole('button', { name: 'Consultar a MenIA' }));
+  await askMenia(view);
+  fireEvent.click(await view.findByRole('button', { name: 'Café recomendado' }));
+  assert.ok(view.getByText('Especial'));
+  assert.equal(view.queryByText('Descafeinado'), null);
+  assert.equal(cart.getByLabelText('Cantidad de Café').value, '2');
+  assert.ok(cart.getByText('Leche'));
+
+  fireEvent.click(view.getByRole('button', { name: 'Producto retirado' }));
+  assert.ok(view.getByText('Este producto ya no está disponible en el catálogo.'));
+  assert.equal(view.queryByText('Especial'), null);
+  fireEvent.click(view.getByRole('button', { name: 'Ver catálogo completo' }));
+  assert.ok(view.getByText('Especial'));
+  assert.ok(view.getByText('Descafeinado'));
+  assert.equal(cart.getByLabelText('Cantidad de Café').value, '2');
 });
 
 test('MenIA integración: la pantalla conversa con Express mediante HTTP real y JWT de prueba', async t => {

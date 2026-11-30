@@ -27,7 +27,7 @@ export function MeniaChat({ storeId }: { storeId: string }) {
   </main>;
 }
 
-export function MeniaCatalogAssistant({ storeId, onSelectProduct }: { storeId: string; onSelectProduct?: (title: string) => void }) {
+export function MeniaCatalogAssistant({ storeId, onSelectProduct }: { storeId: string; onSelectProduct?: (productId: string) => void }) {
   const [open, setOpen] = useState(false);
   const resource = useResource<MeniaContext>(open ? `/api/v1/stores/${encodeURIComponent(storeId)}/menia/context` : null);
   const context = resource.data?.storeId === storeId ? resource.data : undefined;
@@ -55,7 +55,7 @@ export function MeniaCatalogAssistant({ storeId, onSelectProduct }: { storeId: s
   </section>;
 }
 
-export function MeniaConversation({ context, onSelectProduct }: { context: MeniaContext; onSelectProduct?: (title: string) => void }) {
+export function MeniaConversation({ context, onSelectProduct }: { context: MeniaContext; onSelectProduct?: (productId: string) => void }) {
   const [conversation] = useState(() => createMeniaConversation(context.storeId));
   const state = useSyncExternalStore(conversation.subscribe, conversation.getSnapshot, conversation.getSnapshot);
   const [draft, setDraft] = useState('');
@@ -79,8 +79,8 @@ export function MeniaConversation({ context, onSelectProduct }: { context: Menia
         {message.cards && message.cards.length > 0 && <ul className={styles.recommendations} aria-label="Productos recomendados">
           {message.cards.map(card => <li key={card.id}>
             {onSelectProduct
-              ? <button type="button" className={styles.recommendationCard} onClick={() => onSelectProduct(card.title)}>{card.title}</button>
-              : <span className={styles.recommendationCard}>{card.title}</span>}
+              ? <button type="button" className={styles.recommendationCard} onClick={() => onSelectProduct(card.id)}>{card.title}</button>
+              : <Link className={styles.recommendationCard} href={`/buffets/${encodeURIComponent(context.storeId)}/catalogo?producto=${encodeURIComponent(card.id)}`}>{card.title}</Link>}
           </li>)}
         </ul>}
       </article>)}
